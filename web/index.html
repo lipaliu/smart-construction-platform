@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>苏交科 · 智能建造 AI</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-page);
+    }
+    .agent-app {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 极简单行顶栏：左品牌 / 中5模块 / 右模式切换 + 模型 + 后台 */
+    .topbar {
+      height: 56px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-soft);
+      gap: 10px;
+      z-index: 30;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 14.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .brand .jsti-logo-mark {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .mod-tabs {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      overflow-x: auto;
+    }
+    .mod-ind {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      border-radius: 7px;
+      background: var(--bg-card);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .mod-tab {
+      position: relative;
+      z-index: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s;
+    }
+    .mod-tab:hover { color: var(--text-main); }
+    .mod-tab.active { color: var(--jsti-blue); font-weight: 700; }
+
+    /* 对话 / 工作流直出 双模式切换胶囊 */
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      gap: 2px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s;
+    }
+    .mode-btn.active {
+      background: var(--jsti-blue);
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(28, 59, 130, 0.2);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .llm-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .llm-pill:hover { border-color: var(--jsti-blue); color: var(--jsti-blue); }
+    .llm-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+    .llm-dot.online { background: #10B981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.6); }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-card);
+      color: var(--text-body);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover { border-color: var(--jsti-blue); color: var(--jsti-blue); }
+
+    /* 主体：左侧 272px 极简测试样本库 + 右侧主画布 */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 272px 1fr;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--border-soft);
+      background: var(--bg-soft);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-head {
+      padding: 12px 12px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .side-tabs {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      gap: 2px;
+    }
+    .side-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .side-tab.active {
+      background: var(--bg-card);
+      color: var(--jsti-blue);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .sidebar-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .sidebar-add {
+      border: none;
+      background: transparent;
+      color: var(--jsti-blue);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sidebar-add:hover { background: var(--jsti-blue-soft); }
+    .session-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .session-row:hover { border-color: var(--jsti-blue); }
+    .session-del {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .session-del:hover { color: var(--danger); background: var(--danger-bg); }
+
+    .sample-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0 10px 12px;
+      display: grid;
+      gap: 6px;
+      align-content: start;
+    }
+    .sample-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .sample-row:hover { background: var(--bg-card); border-color: var(--border-main); }
+    .sample-thumb {
+      width: 48px;
+      height: 36px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--border-soft);
+    }
+    .sample-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      color: var(--jsti-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .sample-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .sample-row-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sample-row-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-foot {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .foot-link {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .foot-link:hover { color: var(--text-main); background: var(--bg-card); }
+
+    /* 右侧双视图宿主（对话模式 / 工作流直出模式 —— 沿用 JSTI 画册纸白 / 深海夜览底色衬托 Bento 卡片层次） */
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-page);
+    }
+
+    /* ---------- 视图 A：对话模式 ---------- */
+    .chat-view {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 24px 26px 18px;
+      scroll-behavior: smooth;
+    }
+    .chat-inner { max-width: 1140px; margin: 0 auto; }
+
+    .zen-welcome {
+      padding: 58px 0 24px;
+      text-align: center;
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+    }
+    .zen-badge { font-size: 11.5px; font-weight: 700; color: var(--jsti-gold); letter-spacing: 0.08em; }
+    .zen-title { margin: 0; font-size: 27px; font-weight: 800; color: var(--text-main); }
+    .zen-sub { margin: 0; font-size: 14px; color: var(--text-muted); max-width: 560px; line-height: 1.6; }
+    .zen-prompts {
+      margin-top: 20px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 760px) { .zen-prompts { grid-template-columns: 1fr; } }
+    .zen-chip {
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-soft);
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: 8px;
+      align-content: start;
+      transition: all 0.18s;
+    }
+    .zen-chip:hover { border-color: var(--jsti-blue); background: var(--bg-card); transform: translateY(-1px); }
+    .zen-chip img { width: 100%; height: 82px; object-fit: cover; border-radius: 7px; }
+
+    .module-stream { display: none; gap: 26px; }
+    .module-stream.active { display: grid; }
+
+    .turn-user { display: flex; justify-content: flex-end; animation: fadeUp 0.2s ease both; }
+    .user-pill {
+      max-width: 76%;
+      padding: 11px 16px;
+      border-radius: 16px 16px 4px 16px;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 14.5px;
+      line-height: 1.6;
+      display: grid;
+      gap: 8px;
+    }
+    .turn-ai { display: grid; gap: 12px; animation: fadeUp 0.24s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .ai-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .ai-meta-left { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--jsti-blue); }
+    .ai-dot.busy { background: var(--jsti-gold); animation: blink 1s infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .ai-body { display: grid; gap: 12px; font-size: 14px; line-height: 1.65; color: var(--text-body); }
+
+    /* ---------- 视图 B：工作流直出模式（单框输入 -> 直接出完整成果） ---------- */
+    .workflow-view {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 28px 28px 40px;
+      display: none;
+    }
+    .workflow-view.active { display: block; }
+    .wf-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+    .wf-box {
+      border-radius: 16px;
+      background: var(--bg-soft);
+      border: 1.5px solid var(--border-main);
+      padding: 16px 18px 14px;
+      display: grid;
+      gap: 12px;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .wf-box:focus-within {
+      background: var(--bg-card);
+      border-color: var(--jsti-blue);
+      box-shadow: 0 8px 28px rgba(28, 59, 130, 0.09);
+    }
+    .wf-textarea {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: vertical;
+      min-height: 86px;
+      background: transparent;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+    .wf-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .wf-step {
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s;
+    }
+    .wf-step.running { border-color: var(--jsti-gold); color: var(--jsti-gold); background: var(--jsti-gold-soft); }
+    .wf-step.done { border-color: var(--success); color: var(--success); background: var(--success-bg); }
+    .wf-result-slot { display: none; }
+    .wf-result-slot.active { display: grid; gap: 14px; }
+    .wf-result-card {
+      padding: 20px 22px;
+      border-radius: 14px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-card);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+      display: grid;
+      gap: 14px;
+      animation: fadeUp 0.24s ease both;
+    }
+
+    /* 通用直出组件：大模型回答卡、16:9 影片、双轨图纸 */
+    .llm-answer-box {
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--jsti-blue-soft);
+      border: 1px solid color-mix(in srgb, var(--jsti-blue) 18%, var(--border-soft));
+      border-left: 3.5px solid var(--jsti-blue);
+      color: var(--text-main);
+    }
+    .llm-answer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--jsti-blue);
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed color-mix(in srgb, var(--jsti-blue) 22%, transparent);
+    }
+    .dark .llm-answer-head {
+      color: #7DB8FF;
+    }
+    .mini-cinema { border-radius: 12px; overflow: hidden; background: #060B16; border: 1px solid rgba(166, 131, 86, 0.3); }
+    .mini-cinema-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+    .mini-cinema-stage canvas { width: 100%; height: 100%; display: block; }
+    .mini-cinema-sub {
+      position: absolute; left: 16px; right: 16px; bottom: 12px;
+      padding: 8px 14px; border-radius: 8px; background: rgba(6, 11, 22, 0.8);
+      color: #F8FAFC; font-size: 13px; font-weight: 600; text-align: center; backdrop-filter: blur(8px);
+    }
+    .mini-cinema-bar { padding: 8px 12px; background: #0A1222; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mc-btn {
+      padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #E2E8F0; cursor: pointer;
+    }
+    .mc-btn.on { background: #1C4FD7; border-color: #3B82F6; color: #fff; }
+
+    /* 三风格 × 五版本 AI 安全交底成片播放器 */
+    .video-studio {
+      border-radius: 13px;
+      overflow: hidden;
+      background: #070D1B;
+      border: 1px solid rgba(166, 131, 86, 0.34);
+      box-shadow: 0 12px 32px rgba(6, 15, 36, 0.16);
+      width: 100%;
+    }
+    .vs-head {
+      padding: 10px 12px;
+      background: linear-gradient(180deg, #0D172D 0%, #091122 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      gap: 8px;
+    }
+    .vs-style-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vs-style-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .vs-style-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.05);
+      color: #CBD5E1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .vs-style-tab:hover { border-color: rgba(216, 185, 138, 0.55); color: #fff; }
+    .vs-style-tab.active {
+      background: #1C4FD7;
+      border-color: #3B82F6;
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(28, 79, 215, 0.35);
+    }
+    .vs-cnt-pill {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    .vs-summary-tag {
+      font-size: 11px;
+      color: #D8B98A;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .vs-ver-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .vs-ver-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04);
+      color: #94A3B8;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .vs-ver-btn:hover { color: #F8FAFC; border-color: rgba(255, 255, 255, 0.28); }
+    .vs-ver-btn.active {
+      background: rgba(216, 185, 138, 0.18);
+      border-color: #D8B98A;
+      color: #FFF7EB;
+    }
+    .vs-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .vs-dot.ready { background: #10B981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.75); }
+    .vs-dot.pending { background: #F59E0B; opacity: 0.85; }
+    .vs-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #040812;
+      overflow: hidden;
+    }
+    .vs-video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #040812;
+    }
+    .vs-pending {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vs-pending img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.42);
+    }
+    .vs-pending-card {
+      position: relative;
+      z-index: 2;
+      max-width: 86%;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: rgba(7, 14, 28, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(216, 185, 138, 0.45);
+      color: #F8FAFC;
+      text-align: center;
+      display: grid;
+      gap: 8px;
+    }
+    .vs-meta-bar {
+      padding: 9px 12px;
+      background: #0A1222;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: #CBD5E1;
+      font-size: 12px;
+    }
+    .vs-dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(216, 185, 138, 0.48);
+      background: rgba(216, 185, 138, 0.14);
+      color: #F6E2C4;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .vs-dl-btn:hover { background: rgba(216, 185, 138, 0.26); color: #fff; }
+    .welcome-video-wrap {
+      width: 100%;
+      max-width: 740px;
+      margin: 14px auto 0;
+      text-align: left;
+    }
+
+    .rag-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 740px) { .rag-grid { grid-template-columns: 1fr; } }
+    .clean-box { padding: 12px 14px; border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--border-soft); }
+
+    /* ==================== V04 · Apple Keynote Bento Box 12 列便当盒（100% 沿用 JSTI VI 色系） ==================== */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 13px;
+      align-items: stretch;
+    }
+    .bento-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      min-width: 0;
+      transition: border-color 0.2s ease, box-shadow 0.22s var(--ease-editorial);
+    }
+    .bento-card:hover {
+      border-color: color-mix(in srgb, var(--jsti-blue) 42%, var(--border-main));
+      box-shadow: var(--shadow-sm);
+    }
+    .bento-card.bento-verdict {
+      background: linear-gradient(155deg, var(--jsti-blue-soft) 0%, var(--bg-card) 60%);
+      border-color: color-mix(in srgb, var(--jsti-blue) 24%, var(--border-main));
+    }
+    .bento-card.bento-gold-tint {
+      background: linear-gradient(155deg, var(--jsti-gold-soft) 0%, var(--bg-card) 58%);
+    }
+    .bento-c5 { grid-column: span 5; }
+    .bento-c6 { grid-column: span 6; }
+    .bento-c7 { grid-column: span 7; }
+    .bento-c12 { grid-column: span 12; }
+    @media (max-width: 980px) {
+      .bento-c5, .bento-c6, .bento-c7 { grid-column: span 12; }
+    }
+    .bento-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .bento-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--jsti-blue);
+      letter-spacing: -0.01em;
+    }
+    .dark .bento-kicker { color: #7DB8FF; }
+    .bento-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--jsti-gold);
+    }
+    .bento-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .bento-kpi-grid.cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 680px) {
+      .bento-kpi-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .bento-kpi {
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      display: grid;
+      gap: 2px;
+    }
+    .bento-kpi-lbl { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+    .bento-kpi-val { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-main); }
+    .bento-kpi.tone-blue .bento-kpi-val { color: var(--jsti-blue); }
+    .bento-kpi.tone-gold .bento-kpi-val { color: var(--jsti-gold); }
+    .bento-kpi.tone-ok .bento-kpi-val { color: var(--success); }
+    .bento-kpi.tone-warn .bento-kpi-val { color: var(--warning); }
+    .bento-kpi.tone-err .bento-kpi-val { color: var(--danger); }
+    .bento-rule-list { display: grid; gap: 7px; }
+    .bento-rule-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-body);
+    }
+    .bento-rule-no {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--jsti-blue-soft);
+      color: var(--jsti-blue);
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .bento-scroll-prose {
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .wf-result-card {
+      padding: 16px 18px;
+      border-radius: 18px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-soft);
+      box-shadow: var(--shadow-xs);
+      display: grid;
+      gap: 13px;
+      animation: fadeUp 0.24s ease both;
+    }
+    .draw-tile { border-radius: 10px; overflow: hidden; border: 1px solid var(--border-soft); background: var(--bg-soft); cursor: pointer; transition: border-color 0.16s; }
+    .draw-tile:hover { border-color: var(--jsti-blue); }
+    .draw-thumb { height: 124px; background: var(--bg-subtle); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+    .draw-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* 底部对话输入框 */
+    .composer-wrap { flex-shrink: 0; padding: 10px 26px 16px; background: color-mix(in srgb, var(--bg-page) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--border-soft); }
+    .composer {
+      max-width: 1140px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      padding: 10px 12px 10px 16px;
+      display: grid;
+      gap: 8px;
+      transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+    }
+    .composer:focus-within { background: var(--bg-card); border-color: var(--jsti-blue); box-shadow: 0 6px 24px rgba(28, 59, 130, 0.10); }
+    .attach-chip {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      width: fit-content;
+    }
+    .attach-chip img { width: 40px; height: 28px; object-fit: cover; border-radius: 4px; }
+    .composer-row { display: flex; align-items: flex-end; gap: 10px; }
+    .composer textarea {
+      flex: 1; border: none; outline: none; resize: none; background: transparent;
+      color: var(--text-main); font-family: inherit; font-size: 14.5px; line-height: 1.55; max-height: 140px; padding: 4px 0;
+    }
+    .send-circle {
+      width: 36px; height: 36px; border-radius: 10px; border: none; background: var(--jsti-blue);
+      color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .attach-icon-btn {
+      width: 34px; height: 34px; border-radius: 9px; border: none; background: transparent;
+      color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .attach-icon-btn:hover { background: var(--bg-subtle); color: var(--jsti-blue); }
+
+    .composer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 7px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .mem-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-card);
+      color: var(--text-body);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .mem-toggle:hover { border-color: var(--jsti-blue); color: var(--jsti-blue); }
+    .mem-toggle.shared {
+      background: var(--jsti-blue-soft);
+      border-color: var(--jsti-blue);
+      color: var(--jsti-blue);
+    }
+    .dark .mem-toggle.shared { color: #7DB8FF; border-color: #3B82F6; }
+    .mem-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+    .mem-toggle.shared .mem-dot {
+      background: #10B981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+    }
+    .chat-act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-soft);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chat-act-btn:hover { color: var(--text-main); background: var(--bg-card); border-color: var(--border-main); }
+    .chat-act-btn.danger:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: var(--danger-bg); }
+  </style>
+</head>
+<body>
+  <div class="agent-app">
+    <header class="topbar">
+      <a href="/" class="brand">
+        <span class="jsti-logo-mark">JSTI</span>
+        <span>智能建造 AI</span>
+      </a>
+
+      <!-- 五大模块切换（独立上下文隔离） -->
+      <nav class="mod-tabs" id="agent-mod-nav">
+        <div class="mod-ind" id="agent-nav-ind"></div>
+        <button class="mod-tab active" data-mod="p1">安全交底</button>
+        <button class="mod-tab" data-mod="p2">质量通病</button>
+        <button class="mod-tab" data-mod="p3">视觉识别</button>
+        <button class="mod-tab" data-mod="p4">规范图纸</button>
+        <button class="mod-tab" data-mod="p5">方案审查</button>
+      </nav>
+
+      <div class="topbar-right">
+        <!-- 前台双交互模式：对话模式 ⇄ 工作流直出模式 -->
+        <div class="mode-switch" id="ui-mode-switch" title="切换前台交互模式">
+          <button class="mode-btn active" data-uimode="chat">对话模式</button>
+          <button class="mode-btn" data-uimode="workflow">工作流直出</button>
+        </div>
+
+        <button id="btn-llm-cfg" class="llm-pill" title="配置路线 C：云端 API / 本机 Ollama / 本地引擎">
+          <span class="llm-dot" id="llm-status-dot"></span>
+          <span id="llm-status-txt">本地引擎</span>
+        </button>
+
+        <a href="/workbench.html" class="btn btn-sm" title="切换至后台五大专业工作台">后台</a>
+        <button id="btn-new-chat" class="icon-btn" title="新建对话">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="btn-agent-theme" class="icon-btn" title="切换深浅色">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左侧：测试样本库 / 历史对话双切换 -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div class="side-tabs" id="side-tabs">
+            <button type="button" class="side-tab active" data-stab="samples">样本库 · <span id="side-sample-cnt">6</span></button>
+            <button type="button" class="side-tab" data-stab="history">历史对话 · <span id="side-hist-cnt">0</span></button>
+          </div>
+          <button id="side-btn-add" class="sidebar-add">+ 添加</button>
+        </div>
+
+        <div class="sample-list" id="side-sample-list"></div>
+        <div class="sample-list" id="side-history-list" style="display:none;"></div>
+
+        <div class="sidebar-foot">
+          <button id="side-btn-req" class="foot-link">需求说明</button>
+          <button id="side-btn-files" class="foot-link">本地源文件</button>
+          <a id="side-mod-deep" href="/modules/safety-briefing.html" class="foot-link" style="color:var(--jsti-blue);">后台详情 ↗</a>
+        </div>
+      </aside>
+
+      <!-- 右侧主工作区 -->
+      <main class="main-pane">
+        <!-- ========== 视图 A：对话模式（5 模块独立记忆流容器） ========== -->
+        <div class="chat-view" id="chat-view">
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="chat-inner">
+              <div id="welcome-area"></div>
+              <div id="stream-p1" class="module-stream active"></div>
+              <div id="stream-p2" class="module-stream"></div>
+              <div id="stream-p3" class="module-stream"></div>
+              <div id="stream-p4" class="module-stream"></div>
+              <div id="stream-p5" class="module-stream"></div>
+            </div>
+          </div>
+
+          <div class="composer-wrap">
+            <div class="composer">
+              <div class="attach-chip" id="attach-preview">
+                <img id="attach-thumb" alt="附件预览" />
+                <span id="attach-name" style="font-size:12px;font-weight:600;color:var(--text-main);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                <button id="attach-clear" style="border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:14px;padding:0 4px;">×</button>
+              </div>
+              <div class="composer-row">
+                <input id="chat-file" type="file" accept="image/*" style="display:none;" />
+                <button id="btn-attach" class="attach-icon-btn" type="button" title="上传现场照片或粘贴截图">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </button>
+                <textarea id="chat-input" rows="1" placeholder="输入问题、粘贴施工图说明，或点击左侧测试样本…"></textarea>
+                <button id="btn-send" class="send-circle" type="button" title="发送">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                </button>
+              </div>
+              <div class="composer-foot">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button id="btn-mem-mode" class="mem-toggle" type="button" title="点击切换本模块记忆模式：单轮独立 ⇄ 上下文记忆（跨模块始终不共享）">
+                    <span class="mem-dot"></span>
+                    <span id="mem-pill">上下文记忆</span>
+                  </button>
+                  <span id="mem-hint" style="font-size:11.5px;color:var(--text-muted);">仅本模块内连续记忆，跨模块不共享</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button id="btn-new-session" class="chat-act-btn" type="button" title="归档当前会话并开启新对话">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>新建对话</span>
+                  </button>
+                  <button id="btn-clear-chat" class="chat-act-btn danger" type="button" title="清除当前对话记录与记忆">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    <span>清除记录</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 视图 B：工作流直出模式（极简单框输入 -> 一键直接出成果） ========== -->
+        <div class="workflow-view" id="workflow-view">
+          <div class="wf-inner">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div class="zen-badge" id="wf-eyebrow">WORKFLOW · 单框直出模式</div>
+                <h1 id="wf-title" style="margin:3px 0 4px;font-size:24px;font-weight:800;color:var(--text-main);">安全技术交底</h1>
+                <div id="wf-sub" style="font-size:13.5px;color:var(--text-muted);">输入需求或点击左侧测试样本载入内容，确认后点击「生成结果」开始加载。</div>
+              </div>
+              <span class="badge badge-gold">单次独立执行 · 零上下文干扰</span>
+            </div>
+
+            <!-- 极简单框输入区 -->
+            <div class="wf-box">
+              <div class="attach-chip" id="wf-attach-preview">
+                <img id="wf-attach-thumb" alt="上传现场图" />
+                <span id="wf-attach-name" style="font-size:12px;font-weight:600;color:var(--text-main);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                <button id="wf-attach-clear" style="border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:14px;padding:0 4px;">×</button>
+              </div>
+              <textarea id="wf-input" class="wf-textarea" placeholder="在此输入任意工程需求、粘贴施工图说明/设计变更，或直接点击左侧测试样本…"></textarea>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-soft);">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <input id="wf-file" type="file" accept="image/*" style="display:none;" />
+                  <button id="wf-btn-attach" class="btn btn-sm" type="button">上传现场图</button>
+                  <button id="wf-btn-clear" class="btn btn-sm" type="button">清空</button>
+                </div>
+                <button id="wf-btn-run" class="btn btn-primary" type="button" style="padding:8px 22px;">生成结果 →</button>
+              </div>
+            </div>
+
+            <!-- 3步实时工作流状态条 -->
+            <div class="wf-steps" id="wf-steps" style="display:none;">
+              <div class="wf-step" id="wf-s1">① 接收输入与匹配本地资料</div>
+              <div class="wf-step" id="wf-s2">② 本地规则 / 大模型深度推理</div>
+              <div class="wf-step" id="wf-s3">③ 输出结构化工程交付成果</div>
+            </div>
+
+            <!-- 5 个模块各自独立的工作流成果槽 -->
+            <div id="wf-out-p1" class="wf-result-slot active"></div>
+            <div id="wf-out-p2" class="wf-result-slot"></div>
+            <div id="wf-out-p3" class="wf-result-slot"></div>
+            <div id="wf-out-p4" class="wf-result-slot"></div>
+            <div id="wf-out-p5" class="wf-result-slot"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/agent-ui.js"></script>
+</body>
+</html>

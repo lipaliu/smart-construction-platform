@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>01 安全技术交底与教育动画 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 4.5fr 7.5fr; gap: 20px; align-items: start; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .frame-btn {
+      text-align: left; padding: 12px 14px; border-radius: 10px;
+      border: 1px solid var(--border-main); background: var(--bg-soft);
+      color: var(--text-main); cursor: pointer; width: 100%;
+      transition: all 0.22s var(--ease-editorial);
+      position: relative; overflow: hidden;
+    }
+    .frame-btn:hover { border-color: var(--jsti-blue); transform: translateY(-1px); }
+    .frame-btn.active {
+      background: var(--jsti-blue-soft); border-color: var(--jsti-blue);
+      box-shadow: 0 0 0 1px var(--jsti-blue);
+    }
+
+    /* 电影级 16:9 教学视频播放器外壳 */
+    .cinema-shell {
+      border-radius: 14px; overflow: hidden;
+      background: #060B16;
+      border: 1px solid rgba(166, 131, 86, 0.28);
+      box-shadow: 0 18px 46px rgba(6, 15, 36, 0.28);
+    }
+    .cinema-stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #060B16; overflow: hidden;
+    }
+    .cinema-stage canvas {
+      width: 100%; height: 100%; display: block;
+    }
+    .cinema-top-hud {
+      position: absolute; top: 12px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 10px;
+    }
+    .hud-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+      max-width: 52%; overflow: hidden; text-overflow: ellipsis;
+      background: rgba(6, 12, 26, 0.72); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #F4F7FC; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em;
+    }
+    .hud-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #2DD4BF;
+      box-shadow: 0 0 8px #2DD4BF; animation: pulseDot 1.6s infinite;
+    }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .cinema-subtitle-wrap {
+      position: absolute; left: 20px; right: 20px; bottom: 16px;
+      display: flex; justify-content: center; pointer-events: none;
+    }
+    .cinema-subtitle {
+      max-width: 92%; padding: 10px 18px; border-radius: 10px;
+      background: rgba(6, 11, 22, 0.80); backdrop-filter: blur(12px);
+      border: 1px solid rgba(196, 161, 114, 0.42);
+      color: #F8FAFC; font-size: 14px; font-weight: 600; line-height: 1.55;
+      text-align: center; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .cinema-sub-meta {
+      display: flex; justify-content: center; align-items: center; gap: 8px;
+      font-size: 11px; color: #D8B98A; font-weight: 700; margin-bottom: 4px;
+      letter-spacing: 0.06em;
+    }
+    .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+    .eq-bars i {
+      display: block; width: 2.5px; border-radius: 2px; background: #D8B98A;
+      animation: eqBounce 0.7s ease-in-out infinite alternate;
+    }
+    .eq-bars i:nth-child(2) { animation-delay: 0.18s; }
+    .eq-bars i:nth-child(3) { animation-delay: 0.34s; }
+    .eq-bars.paused i { animation: none; height: 3px !important; opacity: 0.45; }
+    @keyframes eqBounce { from { height: 3px; } to { height: 11px; } }
+
+    /* 播控台与四幕章节时间轴 */
+    .cinema-controls {
+      background: linear-gradient(180deg, #0B1324 0%, #080E1B 100%);
+      padding: 12px 16px 14px; color: #E2E8F0; display: grid; gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .timeline-chapters {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .tl-seg {
+      cursor: pointer; display: grid; gap: 4px;
+    }
+    .tl-track {
+      height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+      overflow: hidden; position: relative;
+    }
+    .tl-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #2B7FFF, #D8B98A);
+      transition: width 0.08s linear;
+    }
+    .tl-label {
+      font-size: 11px; color: #94A3B8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    .tl-seg.active .tl-label { color: #F8FAFC; }
+
+    .ctrl-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .ctrl-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07); color: #F1F5F9; cursor: pointer;
+      transition: all 0.18s;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(216, 185, 138, 0.55); }
+    .ctrl-btn.active { background: #1C4FD7; border-color: #3B82F6; color: #fff; }
+    .ctrl-btn.gold-on { background: rgba(166, 131, 86, 0.28); border-color: #D8B98A; color: #F3DFC1; }
+    .timecode {
+      font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #CBD5E1;
+      padding: 0 6px;
+    }
+
+    /* 三风格成片库直放卡 */
+    .lib-shell {
+      border-radius: 14px; overflow: hidden;
+      background: #070D1B;
+      border: 1px solid rgba(166, 131, 86, 0.34);
+      box-shadow: 0 14px 36px rgba(6, 15, 36, 0.22);
+    }
+    .lib-head {
+      padding: 12px 14px;
+      background: linear-gradient(180deg, #0D172D 0%, #091122 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid; gap: 9px;
+    }
+    .lib-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .lib-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .lib-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06); color: #CBD5E1;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .lib-tab.active { background: #1C4FD7; border-color: #3B82F6; color: #fff; }
+    .lib-ver-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04); color: #94A3B8;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .lib-ver-btn.active { background: rgba(216, 185, 138, 0.20); border-color: #D8B98A; color: #FFF7EB; }
+    .lib-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .lib-dot.ready { background: #10B981; box-shadow: 0 0 6px #10B981; }
+    .lib-dot.pending { background: #F59E0B; }
+    .lib-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #040812; }
+    .lib-stage video { width: 100%; height: 100%; display: block; object-fit: contain; background: #040812; }
+    .lib-foot {
+      padding: 10px 14px; background: #0A1222; border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      color: #CBD5E1; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="module-topbar m-reveal">
+      <div>
+        <div class="eyebrow">01 · SAFETY-1 · AI CINEMA BRIEFING STUDIO</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
+          <h1 style="margin:0;font-size:21px;font-weight:800;">AI 安全技术交底与班前教育影片</h1>
+          <span id="approve-badge" class="badge badge-warn">待专项负责人签认</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">实景工程画面 + AR 动态风险标注 + 同步中文配音旁白 + 班前扫码考核留痕</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-view-f90" class="btn btn-sm">查看 F90 第31页原件</button>
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <div style="display:grid;gap:16px;">
+        <div class="card m-reveal" style="padding:20px;display:grid;gap:12px;">
+          <div class="eyebrow">HIGH-RISK WORK SCENE</div>
+          <label style="font-weight:800;font-size:14.5px;">选择高危作业工序（绑定 G4011 工点）</label>
+          <select id="tpl-select" class="select"></select>
+          <div id="extract-panel" class="subcard" style="padding:14px 16px;font-size:13.5px;display:grid;gap:10px;"></div>
+        </div>
+
+        <div class="card m-reveal" style="padding:20px;display:grid;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:15px;">班前扫码随堂测验（存库留痕）</strong>
+            <span id="quiz-res" class="badge badge-pri">待作答</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="w-name" class="input" placeholder="作业人员姓名" value="王德明" />
+            <input id="w-team" class="input" placeholder="所属班组" value="丹徒枢纽桥梁一班" />
+          </div>
+          <div id="quiz-box" style="display:grid;gap:8px;font-size:13.5px;"></div>
+        </div>
+
+        <div class="card m-reveal" style="padding:20px;">
+          <strong style="font-size:14.5px;display:block;margin-bottom:10px;">班前考核签学留痕记录</strong>
+          <div id="records-box" style="display:grid;gap:8px;font-size:13px;"></div>
+        </div>
+      </div>
+
+      <div style="display:grid;gap:16px;">
+        <!-- 对应当前高危工序的三风格 AI 安全交底高清影片（仅留风格类型切换） -->
+        <div class="lib-shell m-reveal" id="ai-video-lib-card">
+          <div class="lib-head">
+            <div class="lib-row">
+              <div class="lib-tabs" id="lib-style-tabs"></div>
+              <span id="lib-ready-badge" style="font-size:12px;color:#D8B98A;font-weight:700;">1080P 高清影片加载中…</span>
+            </div>
+          </div>
+          <div class="lib-stage" id="lib-video-stage"></div>
+          <div class="lib-foot" id="lib-video-foot"></div>
+        </div>
+
+        <!-- 电影级 16:9 实景 AR 安全教学影片播放器 -->
+        <div class="cinema-shell m-reveal" id="cinema-shell">
+          <div class="cinema-stage" id="cinema-stage">
+            <canvas id="anim-canvas" width="1280" height="720"></canvas>
+            <div class="cinema-top-hud">
+              <div class="hud-pill">
+                <span class="hud-dot"></span>
+                <span>JSTI AI 安全教学影片</span>
+                <span style="opacity:0.45;">|</span>
+                <span id="v-fidx" style="color:#D8B98A;font-family:ui-monospace,Menlo,monospace;">CH 01 / 04</span>
+              </div>
+              <div class="hud-pill" id="v-norm-pill">G4011 · JTG F90-2015</div>
+            </div>
+            <div class="cinema-subtitle-wrap">
+              <div class="cinema-subtitle">
+                <div class="cinema-sub-meta">
+                  <span class="eq-bars paused" id="eq-bars"><i></i><i></i><i></i></span>
+                  <span id="v-sub-tag">第一幕 · 危险源辨识</span>
+                </div>
+                <div id="v-sub">正在加载高危工序交底脚本…</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cinema-controls">
+            <div class="timeline-chapters" id="tl-chapters"></div>
+            <div class="ctrl-bar">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button id="btn-play" class="ctrl-btn active">暂停</button>
+                <button id="btn-prev" class="ctrl-btn">上一幕</button>
+                <button id="btn-next" class="ctrl-btn">下一幕</button>
+                <span class="timecode" id="v-timecode">00:00 / 00:32</span>
+                <button id="btn-tts" class="ctrl-btn">开启 AI 语音连播</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button id="btn-ar" class="ctrl-btn gold-on">AR 标注：开</button>
+                <button id="btn-speed" class="ctrl-btn">1.0x</button>
+                <button id="btn-fs" class="ctrl-btn">全屏影院</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 签审发布条 + 四幕分镜脚本 -->
+        <div class="card m-reveal" style="padding:16px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <strong id="v-title" style="font-size:15px;">交底影片标题</strong>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">安全交底影片需经项目总工/专项负责人审核签认后方可下发至班组投屏</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="approver-in" class="input" style="width:120px;padding:6px 10px;" value="陈总工" placeholder="审核人" />
+            <button id="btn-approve" class="btn btn-gold btn-sm">总工签审发布</button>
+          </div>
+        </div>
+
+        <div class="card m-reveal" style="padding:20px;">
+          <strong style="font-size:14.5px;display:block;margin-bottom:10px;">四幕式电影分镜脚本（点击任意分镜即时跳转）</strong>
+          <div id="storyboard" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p1');
+    MotionKit.revealStagger('.m-reveal', 45);
+
+    let templates = [], records = [], curTpl = null, videoLib = null;
+    let libStyle = 'realistic', libVer = 'v1';
+    let frameIdx = 0, playing = true, arEnabled = true, autoVoice = false;
+    let speedList = [0.8, 1.0, 1.25], speedIdx = 1;
+    const CHAPTER_SEC = 8.0; // 每幕标准 8 秒，共 32 秒完整教学影片
+    let chapterTime = 0, lastTs = performance.now();
+
+    // 预加载高保真工程实景底图（每个高危工序匹配专属高清实景摄影画面）
+    const sceneImgs = {};
+    const SCENE_IMG_MAP = {
+      high_scaffold: '/test-samples/sample_scaffold_edge.jpg',
+      crane_lift: '/test-samples/sample_crane_zone.jpg',
+      confined_space: '/test-samples/sample_confined_space.jpg'
+    };
+    Object.entries(SCENE_IMG_MAP).forEach(([k, src]) => {
+      const img = new Image();
+      img.src = src;
+      sceneImgs[k] = img;
+    });
+
+    function speakCurrentFrame() {
+      if (!curTpl || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const f = curTpl.frames[frameIdx];
+      if (!f) return;
+      const u = new SpeechSynthesisUtterance(`${f.tag}。${f.sub}`);
+      u.lang = 'zh-CN';
+      u.rate = speedList[speedIdx];
+      u.onstart = () => document.getElementById('eq-bars').classList.remove('paused');
+      u.onend = () => document.getElementById('eq-bars').classList.add('paused');
+      u.onerror = () => document.getElementById('eq-bars').classList.add('paused');
+      window.speechSynthesis.speak(u);
+    }
+
+    function fmtSec(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function jumpToFrame(idx, triggerVoice = true) {
+      if (!curTpl) return;
+      frameIdx = (idx + curTpl.frames.length) % curTpl.frames.length;
+      chapterTime = 0;
+      renderFrameMeta();
+      if (autoVoice && triggerVoice) speakCurrentFrame();
+    }
+
+    function syncLibVerFromTemplate() {
+      const map = {
+        high_scaffold: 'v1',
+        crane_lift: 'v2',
+        confined_space: 'v3',
+        temp_electric: 'v4',
+        traffic_diversion: 'v5'
+      };
+      if (curTpl && map[curTpl.id]) libVer = map[curTpl.id];
+    }
+
+    async function loadData() {
+      const data = await SB.get('/api/briefing/list');
+      templates = data.templates || [];
+      records = data.records || [];
+      videoLib = data.video_library || null;
+      const sel = document.getElementById('tpl-select');
+      const prevId = curTpl ? curTpl.id : (templates[0] && templates[0].id);
+      sel.innerHTML = templates.map(t => `<option value="${t.id}">${t.title}</option>`).join('');
+      sel.value = prevId;
+      curTpl = templates.find(t => t.id === sel.value) || templates[0];
+      syncLibVerFromTemplate();
+      renderVideoLibrary();
+      renderAll();
+    }
+
+    function renderVideoLibrary() {
+      if (!videoLib || !videoLib.items) return;
+      syncLibVerFromTemplate();
+      const byKey = {};
+      videoLib.items.forEach(it => { byKey[it.key] = it; });
+      const badge = document.getElementById('lib-ready-badge');
+      const curForBadge = byKey[`${libStyle}_${libVer}`] || videoLib.items[0];
+      badge.textContent = curForBadge ? `${curForBadge.resolution} · ${curForBadge.audio}` : 'AI 交底高清影片';
+
+      const stEl = document.getElementById('lib-style-tabs');
+      stEl.innerHTML = (videoLib.styles || []).map(st => `
+        <button type="button" class="lib-tab ${libStyle === st.id ? 'active' : ''}" data-lst="${st.id}">
+          <span>${st.name}</span>
+        </button>
+      `).join('');
+      stEl.querySelectorAll('[data-lst]').forEach(b => b.addEventListener('click', () => {
+        libStyle = b.dataset.lst;
+        renderVideoLibrary();
+      }));
+
+      const cur = byKey[`${libStyle}_${libVer}`] || videoLib.items[0];
+      const stage = document.getElementById('lib-video-stage');
+      const foot = document.getElementById('lib-video-foot');
+      if (cur && cur.ready) {
+        stage.innerHTML = `<video controls playsinline preload="metadata" ${cur.poster_url ? `poster="${cur.poster_url}"` : ''} src="${cur.video_url}"></video>`;
+        foot.innerHTML = `
+          <div>
+            <strong style="color:#F8FAFC;">${cur.title}</strong>
+            <span style="margin-left:8px;color:#94A3B8;">${cur.site} · ${cur.resolution} · ${cur.audio} · ${cur.size_mb} MB · ${cur.norm}</span>
+          </div>
+          <a href="${cur.video_url}" download="${cur.filename}" class="ctrl-btn gold-on" style="text-decoration:none;">下载 MP4 ↓</a>
+        `;
+      } else {
+        const alt = byKey[`stickman_${libVer}`];
+        stage.innerHTML = `
+          <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+            ${cur && cur.poster_url ? `<img src="${cur.poster_url}" alt="${cur.title}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(0.42);" />` : ''}
+            <div style="position:relative;z-index:2;max-width:80%;padding:16px 22px;border-radius:12px;background:rgba(7,14,28,0.86);border:1px solid rgba(216,185,138,0.45);color:#F8FAFC;text-align:center;display:grid;gap:8px;">
+              <div style="font-size:12px;color:#FCD34D;font-weight:700;">${(cur && cur.source) || '队列渲染中'}</div>
+              <strong style="font-size:15px;">${cur ? cur.title : ''}</strong>
+              <div style="font-size:12px;color:#CBD5E1;">背景为已确认关键帧；下方 AR 影片可随时同步演练</div>
+              ${alt && alt.ready ? `<div><button type="button" class="ctrl-btn active" id="lib-jump-stick">立即播放同主题火柴人成片</button></div>` : ''}
+            </div>
+          </div>
+        `;
+        const jb = document.getElementById('lib-jump-stick');
+        if (jb) jb.addEventListener('click', () => { libStyle = 'stickman'; renderVideoLibrary(); });
+        foot.innerHTML = `<span>${cur ? cur.site : ''} · 规范依据：${cur ? cur.norm : ''}</span><span style="color:#FCD34D;">待成片入库</span>`;
+      }
+    }
+
+    function renderFrameMeta() {
+      if (!curTpl) return;
+      const f = curTpl.frames[frameIdx];
+      document.getElementById('v-fidx').textContent = `CH 0${frameIdx + 1} / 0${curTpl.frames.length}`;
+      document.getElementById('v-sub-tag').textContent = f.tag;
+      document.getElementById('v-sub').textContent = f.sub;
+      document.querySelectorAll('.frame-btn').forEach((b, i) => b.classList.toggle('active', i === frameIdx));
+      document.querySelectorAll('.tl-seg').forEach((el, i) => el.classList.toggle('active', i === frameIdx));
+    }
+
+    function renderAll() {
+      if (!curTpl) return;
+      const ab = document.getElementById('approve-badge');
+      if (curTpl.approved) {
+        ab.className = 'badge badge-ok';
+        ab.textContent = `已签审发布 · ${curTpl.approver} (${curTpl.approved_at})`;
+      } else {
+        ab.className = 'badge badge-warn';
+        ab.textContent = '待专项负责人审核签认';
+      }
+
+      document.getElementById('v-title').textContent = curTpl.title;
+      const shortNorm = (curTpl.source_docs.match(/JTG[\/T\s]*[A-Z0-9-]+|JTT\s*[0-9-]+/) || ['JTG F90-2015'])[0];
+      document.getElementById('v-norm-pill').textContent = `G4011 · ${shortNorm}`;
+
+      document.getElementById('extract-panel').innerHTML = `
+        <div><strong>适用工点：</strong>${curTpl.site_name}</div>
+        <div><strong>规范依据：</strong><code>${curTpl.source_docs}</code></div>
+        <div><strong>核心危险源：</strong><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${curTpl.hazards.map(h => `<span class="badge badge-err">${h}</span>`).join('')}</div></div>
+        <div><strong>强制控制措施：</strong><ul style="margin:6px 0 0;padding-left:18px;color:var(--text-body);">${curTpl.controls.map(c => `<li>${c}</li>`).join('')}</ul></div>
+      `;
+
+      // 四幕时间轴
+      document.getElementById('tl-chapters').innerHTML = curTpl.frames.map((f, i) => `
+        <div class="tl-seg ${i === frameIdx ? 'active' : ''}" data-seg="${i}">
+          <div class="tl-track"><div class="tl-fill" id="tl-fill-${i}"></div></div>
+          <div class="tl-label">0${i + 1} · ${f.tag.replace(/^第[一二三四]幕[：:\s]*/, '')}</div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.tl-seg').forEach(seg => {
+        seg.addEventListener('click', () => jumpToFrame(+seg.dataset.seg));
+      });
+
+      document.getElementById('storyboard').innerHTML = curTpl.frames.map((f, i) => `
+        <button class="frame-btn ${i === frameIdx ? 'active' : ''}" data-i="${i}">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;color:var(--jsti-blue);">${f.tag}</div>
+          <div style="font-size:12.5px;color:var(--text-body);line-height:1.55;">${f.sub}</div>
+        </button>
+      `).join('');
+      document.querySelectorAll('.frame-btn').forEach(b => b.addEventListener('click', () => jumpToFrame(+b.dataset.i)));
+
+      renderFrameMeta();
+
+      const q = curTpl.quiz;
+      document.getElementById('quiz-box').innerHTML = `
+        <div style="font-weight:700;">${q.q}</div>
+        ${q.options.map((o, i) => `<button class="btn" style="justify-content:flex-start;text-align:left;" data-opt="${i}">${o}</button>`).join('')}
+      `;
+      document.querySelectorAll('#quiz-box button').forEach(b => b.addEventListener('click', async () => {
+        const res = await SB.post('/api/briefing/quiz', {
+          template_id: curTpl.id,
+          worker_name: document.getElementById('w-name').value,
+          team_name: document.getElementById('w-team').value,
+          picked_index: +b.dataset.opt
+        });
+        const badge = document.getElementById('quiz-res');
+        if (res.passed) { badge.className = 'badge badge-ok'; badge.textContent = '100分 合格留痕'; }
+        else { badge.className = 'badge badge-err'; badge.textContent = '0分 未通过 · 请补考'; }
+        loadData();
+      }));
+
+      document.getElementById('records-box').innerHTML = records.slice(0, 6).map(r => `
+        <div class="subcard" style="padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><strong>${r.worker_name}</strong> <span style="color:var(--text-muted);">(${r.team_name})</span></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge ${r.passed ? 'badge-ok' : 'badge-err'}">${r.score}分</span>
+            <span style="color:var(--text-muted);font-family:monospace;font-size:12px;">${r.created_at}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 工具函数：绘制带发光圆角标签与指示线的 AR 工程标注气泡
+    function drawCallout(ctx, anchorX, anchorY, boxX, boxY, title, sub, color, pulse) {
+      ctx.save();
+      // 脉动靶环
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 12 + pulse * 10, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.75 - pulse * 0.55;
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 玻璃质感 AR 信息卡（自动钳制在 1280x720 画面安全边距内，杜绝裁切）
+      const bw = 286, bh = 60;
+      const rawRx = boxX >= anchorX ? boxX : boxX - bw;
+      const rx = Math.max(76, Math.min(1280 - bw - 22, rawRx));
+      const ry = Math.max(72, Math.min(540 - bh, boxY));
+      const connX = rx > anchorX ? rx : (rx + bw < anchorX ? rx + bw : rx + bw * 0.5);
+      const midX = (anchorX + connX) * 0.5;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(midX, ry + bh * 0.5);
+      ctx.lineTo(connX, ry + bh * 0.5);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(7, 14, 28, 0.86)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, bw, bh, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 左侧竖条强调色
+      ctx.fillStyle = color;
+      ctx.fillRect(rx + 1, ry + 10, 4, bh - 20);
+
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 15px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(title, rx + 14, ry + 25);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '500 12.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(sub, rx + 14, ry + 46);
+      ctx.restore();
+    }
+
+    // 工具函数：绘制右上角实时工程遥测仪表卡片（第 2 幕参数核验专用）
+    function drawTelemetryPanel(ctx, x, y, title, rows, t) {
+      ctx.save();
+      const w = 310, h = 44 + rows.length * 36 + 14;
+      ctx.fillStyle = 'rgba(6, 13, 28, 0.84)';
+      ctx.strokeStyle = 'rgba(216, 185, 138, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#D8B98A';
+      ctx.font = '700 13px ui-monospace, Menlo, sans-serif';
+      ctx.fillText(title, x + 16, y + 27);
+
+      rows.forEach((r, idx) => {
+        const ry = y + 54 + idx * 36;
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = '600 13px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(r.label, x + 16, ry);
+        ctx.fillStyle = r.ok ? '#34D399' : '#F87171';
+        ctx.font = '800 14px ui-monospace, Menlo, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(r.val, x + w - 16, ry);
+        ctx.textAlign = 'left';
+        // 进度条微动效
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.fillRect(x + 16, ry + 8, w - 32, 4);
+        const fillRatio = Math.min(1, r.ratio * Math.min(1, t * 1.4));
+        ctx.fillStyle = r.ok ? '#34D399' : '#F87171';
+        ctx.fillRect(x + 16, ry + 8, (w - 32) * fillRatio, 4);
+      });
+      ctx.restore();
+    }
+
+    // 核心电影级 16:9 渲染引擎
+    function drawCinemaFrame(now) {
+      const cv = document.getElementById('anim-canvas');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#060B16';
+      ctx.fillRect(0, 0, W, H);
+
+      if (!curTpl) return;
+      const p = Math.min(1, chapterTime / CHAPTER_SEC); // 0..1 当前幕进度
+      const pulse = (Math.sin(now * 0.005) + 1) * 0.5;
+      const img = sceneImgs[curTpl.id];
+
+      // 1. 实景高清摄影底图 + 电影级 Ken Burns 运镜（每幕独立缩放与平移轨迹）
+      if (img && img.complete && img.naturalWidth > 0) {
+        const camConfigs = [
+          { s0: 1.03, s1: 1.12, dx0: 0, dx1: -24, dy0: 0, dy1: -10 },
+          { s0: 1.10, s1: 1.04, dx0: -18, dx1: 16, dy0: -8, dy1: 4 },
+          { s0: 1.05, s1: 1.14, dx0: 12, dx1: -14, dy0: 6, dy1: -12 },
+          { s0: 1.08, s1: 1.02, dx0: 0, dx1: 0, dy0: 0, dy1: 0 }
+        ];
+        const cfg = camConfigs[frameIdx % camConfigs.length];
+        const scale = cfg.s0 + (cfg.s1 - cfg.s0) * p;
+        const dx = cfg.dx0 + (cfg.dx1 - cfg.dx0) * p;
+        const dy = cfg.dy0 + (cfg.dy1 - cfg.dy0) * p;
+
+        const imgAspect = img.naturalWidth / img.naturalHeight;
+        const cvAspect = W / H;
+        let dw, dh;
+        if (imgAspect > cvAspect) { dh = H * scale; dw = dh * imgAspect; }
+        else { dw = W * scale; dh = dw / imgAspect; }
+        const ox = (W - dw) * 0.5 + dx;
+        const oy = (H - dh) * 0.5 + dy;
+        ctx.drawImage(img, ox, oy, dw, dh);
+      }
+
+      // 2. 纪录片电影调色暗角 + 顶部/底部渐变遮罩（确保 AR 标注与字幕极高对比度）
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.22, W * 0.5, H * 0.5, W * 0.72);
+      vig.addColorStop(0, 'rgba(6, 15, 36, 0.08)');
+      vig.addColorStop(1, 'rgba(5, 10, 22, 0.72)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+
+      const botGrad = ctx.createLinearGradient(0, H * 0.62, 0, H);
+      botGrad.addColorStop(0, 'rgba(5, 10, 22, 0)');
+      botGrad.addColorStop(1, 'rgba(5, 10, 22, 0.88)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, H * 0.62, W, H * 0.38);
+
+      // 3. 动态 AR 工程标注层（随 3 个场景与 4 幕剧情精准演绎）
+      if (arEnabled) {
+        // 电影扫描线（前 3 秒轻盈扫过画面，体现 AI 空间识别感）
+        if (p < 0.45) {
+          const scanY = (p / 0.45) * H;
+          const sg = ctx.createLinearGradient(0, scanY - 36, 0, scanY + 6);
+          sg.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          sg.addColorStop(1, 'rgba(56, 189, 248, 0.26)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(0, scanY - 36, W, 42);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(0, scanY); ctx.lineTo(W, scanY); ctx.stroke();
+        }
+
+        // 左侧垂直工程标高标尺 HUD
+        ctx.save();
+        ctx.strokeStyle = 'rgba(216, 185, 138, 0.42)';
+        ctx.fillStyle = 'rgba(216, 185, 138, 0.78)';
+        ctx.lineWidth = 1;
+        ctx.font = '600 11px ui-monospace, Menlo, monospace';
+        for (let i = 0; i < 6; i++) {
+          const ry = 130 + i * 76;
+          ctx.beginPath(); ctx.moveTo(22, ry); ctx.lineTo(34, ry); ctx.stroke();
+          const elv = curTpl.id === 'confined_space' ? `-${(i * 1.2).toFixed(1)}m` : `+${(26 - i * 4).toFixed(1)}m`;
+          ctx.fillText(elv, 40, ry + 4);
+        }
+        ctx.restore();
+
+        // 按工序 + 分镜绘制精准 AR 标注
+        if (curTpl.id === 'high_scaffold') {
+          if (frameIdx === 0 || frameIdx === 2) {
+            // 左侧合规工人 vs 右侧未戴帽临边风险
+            drawCallout(ctx, 488, 138, 370, 214, '✓ 规范佩戴：高挂低用', '双钩安全带系挂独立生命绳 · 安全帽+反光衣', '#34D399', pulse);
+            drawCallout(ctx, 908, 138, 960, 214, '⚠ 高危违章：临边无防护', '未戴安全帽 / 未穿反光衣 · 严禁上岗作业', '#F87171', pulse);
+            // 独立钢丝生命绳发光高亮线
+            ctx.save();
+            ctx.strokeStyle = '#34D399';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([12, 6]);
+            ctx.lineDashOffset = -now * 0.04;
+            ctx.beginPath(); ctx.moveTo(275, 145); ctx.lineTo(1060, 145); ctx.stroke();
+            ctx.restore();
+          }
+          if (frameIdx === 1) {
+            drawTelemetryPanel(ctx, W - 344, 96, 'JTG F90-2015 §5.7.21 实测复核', [
+              { label: '盘扣支架搭设高度', val: '26.0 m (≥24m)', ratio: 0.92, ok: true },
+              { label: '进场钢管壁厚抽检', val: '3.25 mm ≥ 3.2', ratio: 0.88, ok: true },
+              { label: '顶部防护栏杆高度', val: '1.20 m + 踢脚板', ratio: 0.95, ok: true },
+              { label: '现场瞬时风力监测', val: '4.1 m/s (≤6级)', ratio: 0.62, ok: true }
+            ], p);
+          }
+        } else if (curTpl.id === 'crane_lift') {
+          if (frameIdx === 0 || frameIdx === 2) {
+            // 吊装回转禁入区 3D 透视警戒多边形
+            ctx.save();
+            ctx.fillStyle = `rgba(239, 68, 68, ${0.14 + pulse * 0.10})`;
+            ctx.strokeStyle = '#F87171';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([10, 6]);
+            ctx.lineDashOffset = -now * 0.05;
+            ctx.beginPath();
+            ctx.moveTo(240, 560); ctx.lineTo(1040, 560); ctx.lineTo(940, 405); ctx.lineTo(355, 405); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+
+            drawCallout(ctx, 620, 290, 92, 118, '⚠ 起重臂回转禁入区', '严禁任何人员在吊物下方停留或穿行', '#F87171', pulse);
+            drawCallout(ctx, 845, 460, 920, 220, '✓ 专职司索信号工', '十不吊复核 · 离地 20~30cm 试吊静置 1min', '#34D399', pulse);
+          }
+          if (frameIdx === 1) {
+            drawTelemetryPanel(ctx, W - 344, 96, '起重吊装安全红线遥测', [
+              { label: '试吊离地高度复核', val: '25 cm (20~30)', ratio: 0.85, ok: true },
+              { label: '支腿垫板受力沉降', val: '0.4 mm 稳定', ratio: 0.94, ok: true },
+              { label: '警戒带隔离半径', val: '18.0 m 全封闭', ratio: 0.90, ok: true },
+              { label: '吊装区风速校验', val: '3.8 m/s 达标', ratio: 0.58, ok: true }
+            ], p);
+          }
+        } else {
+          if (frameIdx === 0 || frameIdx === 2) {
+            // 强制送风气流动态粒子流（从风机顺着黄色风管进入有限空间舱口）
+            ctx.save();
+            for (let i = 0; i < 14; i++) {
+              const t = ((now * 0.00055 + i / 14) % 1);
+              const px = 490 + t * 390;
+              const py = 540 - Math.sin(t * Math.PI) * 140 - t * 65;
+              ctx.fillStyle = `rgba(56, 189, 248, ${Math.sin(t * Math.PI) * 0.95})`;
+              ctx.beginPath();
+              ctx.arc(px, py, 5 + Math.sin(t * Math.PI) * 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+            drawCallout(ctx, 385, 295, 92, 112, '✓ 孔外专职安全监护', '手持四合一气体检测仪 · 全程登记不得离岗', '#34D399', pulse);
+            drawCallout(ctx, 645, 520, 880, 142, '✓ 轴流风机强制通风', '入舱前持续通风 ≥ 30min · 舱内 12V 防爆照明', '#38BDF8', pulse);
+          }
+          if (frameIdx === 1) {
+            drawTelemetryPanel(ctx, W - 344, 96, '有限空间四合一气体实测', [
+              { label: '氧气浓度 O₂ (19.5~23.5%)', val: '20.9 % VOL', ratio: 0.89, ok: true },
+              { label: '一氧化碳 CO (< 20 ppm)', val: '0 ppm 安全', ratio: 0.98, ok: true },
+              { label: '硫化氢 H₂S (< 10 ppm)', val: '0 ppm 安全', ratio: 0.98, ok: true },
+              { label: '可燃气体 LEL (< 10%)', val: '0 % LEL', ratio: 0.98, ok: true }
+            ], p);
+          }
+        }
+
+        // 第 4 幕：电影级应急与班前签认总结浮层卡
+        if (frameIdx === 3) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 11, 22, 0.56)';
+          ctx.fillRect(0, 0, W, H);
+          const cw = 640, ch = 264, cx = (W - cw) * 0.5, cy = 128;
+          ctx.fillStyle = 'rgba(8, 16, 34, 0.90)';
+          ctx.strokeStyle = 'rgba(216, 185, 138, 0.68)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(cx, cy, cw, ch, 14);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#D8B98A';
+          ctx.font = '700 13px ui-monospace, Menlo, sans-serif';
+          ctx.fillText('CHAPTER 04 · EMERGENCY & SIGN-OFF CHECKLIST', cx + 28, cy + 36);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 22px -apple-system, "PingFang SC", sans-serif';
+          ctx.fillText('上岗前“三必核”与应急处置清单', cx + 28, cy + 72);
+
+          const items = [
+            '01  全员穿戴合格 PPE（安全帽 / 反光衣 / 专项防护具），缺一严禁入场',
+            '02  遇 6 级以上大风、雷雨或气体报警，立即停止作业并沿安全通道撤离',
+            '03  现场扫码完成右侧随堂测验（100 分合格留痕）后方可正式上岗'
+          ];
+          items.forEach((line, idx) => {
+            const show = Math.min(1, Math.max(0, (p - idx * 0.14) * 3.5));
+            ctx.globalAlpha = show;
+            const iy = cy + 120 + idx * 46;
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
+            ctx.beginPath(); ctx.roundRect(cx + 28, iy - 22, cw - 56, 34, 8); ctx.fill();
+            ctx.fillStyle = '#34D399';
+            ctx.font = '800 14px sans-serif';
+            ctx.fillText('✓', cx + 42, iy);
+            ctx.fillStyle = '#F1F5F9';
+            ctx.font = '600 14.5px -apple-system, "PingFang SC", sans-serif';
+            ctx.fillText(line, cx + 66, iy);
+          });
+          ctx.restore();
+        }
+      }
+
+      // 4. 章节开场 1.3 秒电影片头卡过渡（优雅淡入淡出）
+      if (chapterTime < 1.35 && curTpl.frames[frameIdx]) {
+        const alpha = chapterTime < 0.3 ? chapterTime / 0.3 : (chapterTime > 1.0 ? (1.35 - chapterTime) / 0.35 : 1);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.fillStyle = 'rgba(6, 11, 22, 0.54)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#D8B98A';
+        ctx.fillRect(W * 0.5 - 32, H * 0.36, 64, 3);
+        ctx.textAlign = 'center';
+        ctx.font = '700 14px ui-monospace, Menlo, sans-serif';
+        ctx.fillText(`SCENE 0${frameIdx + 1} / 0${curTpl.frames.length}`, W * 0.5, H * 0.42);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 34px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(curTpl.frames[frameIdx].tag, W * 0.5, H * 0.50);
+        ctx.restore();
+      }
+
+      // 更新底部时间轴进度与时间码
+      const totalDur = curTpl.frames.length * CHAPTER_SEC;
+      const elapsed = frameIdx * CHAPTER_SEC + chapterTime;
+      document.getElementById('v-timecode').textContent = `${fmtSec(elapsed)} / ${fmtSec(totalDur)}`;
+      for (let i = 0; i < curTpl.frames.length; i++) {
+        const el = document.getElementById(`tl-fill-${i}`);
+        if (!el) continue;
+        if (i < frameIdx) el.style.width = '100%';
+        else if (i === frameIdx) el.style.width = `${(p * 100).toFixed(1)}%`;
+        else el.style.width = '0%';
+      }
+    }
+
+    // 事件绑定
+    document.getElementById('tpl-select').addEventListener('change', e => {
+      curTpl = templates.find(t => t.id === e.target.value);
+      frameIdx = 0; chapterTime = 0;
+      syncLibVerFromTemplate();
+      renderVideoLibrary();
+      renderAll();
+      if (autoVoice) speakCurrentFrame();
+    });
+    document.getElementById('btn-play').addEventListener('click', e => {
+      playing = !playing;
+      e.target.textContent = playing ? '暂停' : '播放';
+      e.target.classList.toggle('active', playing);
+    });
+    document.getElementById('btn-prev').addEventListener('click', () => jumpToFrame(frameIdx - 1));
+    document.getElementById('btn-next').addEventListener('click', () => jumpToFrame(frameIdx + 1));
+    document.getElementById('btn-tts').addEventListener('click', (e) => {
+      autoVoice = !autoVoice;
+      e.target.classList.toggle('gold-on', autoVoice);
+      e.target.textContent = autoVoice ? '语音连播：开' : '开启 AI 语音连播';
+      if (autoVoice) speakCurrentFrame();
+      else if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        document.getElementById('eq-bars').classList.add('paused');
+      }
+    });
+    document.getElementById('btn-ar').addEventListener('click', (e) => {
+      arEnabled = !arEnabled;
+      e.target.classList.toggle('gold-on', arEnabled);
+      e.target.textContent = arEnabled ? 'AR 标注：开' : 'AR 标注：关';
+    });
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      speedIdx = (speedIdx + 1) % speedList.length;
+      e.target.textContent = `${speedList[speedIdx]}x`;
+    });
+    document.getElementById('btn-fs').addEventListener('click', () => {
+      const el = document.getElementById('cinema-shell');
+      if (!document.fullscreenElement) el.requestFullscreen && el.requestFullscreen();
+      else document.exitFullscreen && document.exitFullscreen();
+    });
+    document.getElementById('btn-approve').addEventListener('click', async () => {
+      if (!curTpl) return;
+      await SB.post('/api/briefing/approve', { template_id: curTpl.id, approver: document.getElementById('approver-in').value });
+      loadData();
+    });
+    document.getElementById('btn-view-f90').addEventListener('click', async () => {
+      const d = await SB.get('/api/documents?q=JTG%20F90-2015&status=active&limit=1');
+      if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 31);
+    });
+
+    function loop(now) {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      if (playing && curTpl) {
+        chapterTime += dt * speedList[speedIdx];
+        if (chapterTime >= CHAPTER_SEC) {
+          jumpToFrame(frameIdx + 1, true);
+        }
+      }
+      drawCinemaFrame(now);
+      requestAnimationFrame(loop);
+    }
+
+    loadData();
+    requestAnimationFrame(loop);
+
+    // 接入「现场测试样本库」一键灌入并执行钩子
+    window.SB_RUN_SAMPLE = async (sample) => {
+      let p = {};
+      try { p = JSON.parse(sample.input_payload || '{}'); } catch (_) { p = { worker_name: sample.input_payload }; }
+      if (p.template_id) {
+        const sel = document.getElementById('tpl-select');
+        sel.value = p.template_id;
+        curTpl = templates.find(t => t.id === p.template_id) || curTpl;
+        frameIdx = typeof p.frame_index === 'number' ? p.frame_index : 0;
+        chapterTime = 1.6; // 避开开场过渡卡，直接进入实景 AR 展示态
+        renderAll();
+      }
+      if (p.worker_name) document.getElementById('w-name').value = p.worker_name;
+      if (p.team_name) document.getElementById('w-team').value = p.team_name;
+      if (typeof p.picked_index === 'number' && curTpl) {
+        const res = await SB.post('/api/briefing/quiz', {
+          template_id: curTpl.id,
+          worker_name: document.getElementById('w-name').value,
+          team_name: document.getElementById('w-team').value,
+          picked_index: p.picked_index
+        });
+        const badge = document.getElementById('quiz-res');
+        badge.className = res.passed ? 'badge badge-ok' : 'badge badge-err';
+        badge.textContent = res.passed ? '100分 合格留痕' : '0分 未通过 · 请补考';
+        await loadData();
+        return `已执行班前交底测验：${document.getElementById('w-name').value}（${res.score}分，${res.passed ? '合格入库' : '未通过已拦截'}）`;
+      }
+      return `已切换至「${curTpl ? curTpl.title : ''}」第 ${frameIdx + 1} 幕并开始播放 AR 教学影片`;
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+/* ==========================================================================
+   JSTI 苏交科 2026 VI × GitHub apple-design-skill（Apple HIG + Fluid Motion）
+   公共基础变量、材质、组件与底部 10 方案快速切换悬浮坞
+   ========================================================================== */
+:root {
+  /* JSTI 画册纸白浅色 VI 体系（完全保留不变） */
+  --bg-page: #F5F6F8;
+  --bg-card: #FFFFFF;
+  --bg-soft: #FAFBFD;
+  --bg-subtle: #EEF1F6;
+  --bg-glass: rgba(255, 255, 255, 0.76);
+  --bg-glass-strong: rgba(255, 255, 255, 0.88);
+
+  --text-main: #171616;
+  --text-body: #3E3C3B;
+  --text-muted: #6E6E73; /* Apple secondaryLabel optical match */
+  --text-tertiary: #8E8E93;
+
+  --hairline: rgba(23, 22, 22, 0.09);
+  --hairline-soft: rgba(23, 22, 22, 0.055);
+
+  /* JSTI 核心品牌色 */
+  --jsti-blue: #004FA2;
+  --jsti-navy: #1C3B82;
+  --jsti-cyan: #118CCF;
+  --jsti-gold: #A68356;
+  --jsti-gold-soft: rgba(166, 131, 86, 0.12);
+  --jsti-blue-soft: rgba(0, 79, 162, 0.09);
+
+  /* 克制低饱和建筑语义色 */
+  --ok: #2C6E49;
+  --ok-bg: rgba(44, 110, 73, 0.10);
+  --warn: #A66E22;
+  --warn-bg: rgba(166, 110, 34, 0.11);
+  --err: #B43232;
+  --err-bg: rgba(180, 50, 50, 0.10);
+
+  /* Apple HIG 同心圆角体系（outer = inner + pad） */
+  --r-xl: 22px;
+  --r-lg: 16px;
+  --r-md: 12px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+
+  /* Apple Fluid Spring 物理动效曲线 */
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-bounce: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(28, 59, 130, 0.05);
+  --shadow-float: 0 12px 38px rgba(12, 21, 38, 0.14);
+}
+
+html.dark {
+  /* JSTI 深海夜览 VI 体系（完全保留不变） */
+  --bg-page: #0C1526;
+  --bg-card: #121E36;
+  --bg-soft: #172542;
+  --bg-subtle: #1D2E52;
+  --bg-glass: rgba(18, 30, 54, 0.74);
+  --bg-glass-strong: rgba(18, 30, 54, 0.88);
+
+  --text-main: #F5F7FB;
+  --text-body: #CBD5E1;
+  --text-muted: #8FA3C2;
+  --text-tertiary: #6C82A6;
+
+  --hairline: rgba(255, 255, 255, 0.11);
+  --hairline-soft: rgba(255, 255, 255, 0.06);
+
+  --jsti-blue: #3B8AE8;
+  --jsti-navy: #2468BD;
+  --jsti-cyan: #38BDF8;
+  --jsti-gold: #D4B483;
+  --jsti-gold-soft: rgba(212, 180, 131, 0.14);
+  --jsti-blue-soft: rgba(59, 138, 232, 0.16);
+
+  --ok: #4EBA82;
+  --ok-bg: rgba(78, 186, 130, 0.14);
+  --warn: #E5B454;
+  --warn-bg: rgba(229, 180, 84, 0.14);
+  --err: #F07373;
+  --err-bg: rgba(240, 115, 115, 0.15);
+
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.24), 0 14px 36px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.52);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  padding: 0 0 88px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14.5px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+}
+
+/* 顶栏：Apple 毛玻璃导航 + JSTI 品牌标识 + 5 模块弹簧分段 */
+.ap-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 58px;
+  padding: 0 22px;
+  background: var(--bg-glass-strong);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ap-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+.jsti-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: var(--jsti-navy);
+  color: #FFFFFF;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  position: relative;
+}
+.jsti-mark::after {
+  content: "";
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 8px; height: 2.5px;
+  background: var(--jsti-gold);
+}
+
+.ap-mod-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+  border: 0.5px solid var(--hairline-soft);
+}
+.ap-mod-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s var(--spring), background 0.18s var(--spring), transform 0.14s var(--spring);
+}
+.ap-mod-btn:hover { color: var(--text-main); }
+.ap-mod-btn:active { transform: scale(0.97); }
+.ap-mod-btn.active {
+  background: var(--bg-card);
+  color: var(--jsti-blue);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+}
+
+.ap-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ap-model-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  background: var(--bg-soft);
+  border: 0.5px solid var(--hairline);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+.ap-dot {
+  width: 6.5px; height: 6.5px; border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
+}
+
+/* 通用语义微标与按钮 */
+.ap-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.ap-badge.pri { background: var(--jsti-blue-soft); color: var(--jsti-blue); }
+.ap-badge.gold { background: var(--jsti-gold-soft); color: var(--jsti-gold); }
+.ap-badge.ok { background: var(--ok-bg); color: var(--ok); }
+.ap-badge.warn { background: var(--warn-bg); color: var(--warn); }
+.ap-badge.err { background: var(--err-bg); color: var(--err); }
+
+.ap-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--jsti-gold);
+}
+
+.ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s var(--spring), border-color 0.16s, background 0.16s;
+}
+.ap-btn:hover { border-color: var(--jsti-blue); color: var(--jsti-blue); }
+.ap-btn:active { transform: scale(0.975); }
+.ap-btn.primary { background: var(--jsti-blue); border-color: var(--jsti-blue); color: #fff; }
+.ap-btn.primary:hover { background: var(--jsti-navy); color: #fff; }
+
+/* 提问条（克制气泡） */
+.ap-prompt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  border: 0.5px solid var(--hairline);
+  box-shadow: var(--shadow-card);
+}
+.ap-prompt-q {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* 1080P 影音 + 互动 AR 统一高质量外壳 */
+.ap-media-shell {
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: #060B16;
+  border: 0.5px solid rgba(212, 180, 131, 0.30);
+}
+.ap-media-bar {
+  padding: 9px 12px;
+  background: linear-gradient(180deg, #0D172D 0%, #091122 100%);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ap-seg-group {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.ap-seg {
+  border: none;
+  background: transparent;
+  color: #B4C2D9;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.16s var(--spring);
+}
+.ap-seg:hover { color: #FFFFFF; }
+.ap-seg.active { background: #1C4FD7; color: #FFFFFF; font-weight: 700; box-shadow: 0 3px 10px rgba(28, 79, 215, 0.4); }
+.ap-media-spec { font-size: 11.5px; color: #D4B483; font-weight: 600; }
+.ap-media-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #050A14; overflow: hidden; }
+.ap-ar-btn {
+  border: 0.5px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.06);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ap-ar-btn.active { background: #1C4FD7; border-color: #3B82F6; color: #fff; }
+
+/* 简洁现代 Apple 表格 */
+.ap-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-md);
+  border: 0.5px solid var(--hairline);
+  background: var(--bg-card);
+}
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.ap-table th {
+  padding: 9px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+  border-bottom: 0.5px solid var(--hairline);
+  white-space: nowrap;
+}
+.ap-table td {
+  padding: 10px 12px;
+  border-bottom: 0.5px solid var(--hairline-soft);
+  color: var(--text-body);
+  vertical-align: top;
+}
+.ap-table tr:last-child td { border-bottom: none; }
+
+/* 交互式随堂测验选项 */
+.ap-quiz-opt {
+  width: 100%;
+  text-align: left;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.16s var(--spring);
+}
+.ap-quiz-opt:hover { border-color: var(--jsti-blue); background: var(--jsti-blue-soft); }
+.ap-quiz-opt.is-ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.ap-quiz-opt.is-err { border-color: var(--err); background: var(--err-bg); color: var(--err); font-weight: 700; }
+
+/* 底部悬浮 Apple 10 方案切换坞（Liquid Glass Ornament） */
+.apple-proposal-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  background: var(--bg-glass-strong);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 0.5px solid var(--hairline);
+  box-shadow: var(--shadow-float);
+  max-width: calc(100vw - 24px);
+}
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.dock-btn:hover { background: var(--jsti-blue-soft); color: var(--jsti-blue); }
+.dock-cur {
+  font-size: 12.5px;
+  color: var(--text-body);
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--jsti-blue-soft);
+  white-space: nowrap;
+}
+.dock-cur strong { color: var(--jsti-blue); }
+.dock-sep { width: 1px; height: 16px; background: var(--hairline); }
+
+/* 通用信息密度控件（KPI 条 / 条款行 / 摘要正文） */
+.ap-h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+.ap-summary-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: var(--text-body);
+}
+.ap-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) { .ap-kpi-row { grid-template-columns: repeat(2, 1fr); } }
+.ap-kpi-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  border: 0.5px solid var(--hairline-soft);
+  display: grid;
+  gap: 3px;
+}
+.ap-kpi-lbl { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.ap-kpi-val { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-main); }
+.ap-kpi-item.tone-blue .ap-kpi-val { color: var(--jsti-blue); }
+.ap-kpi-item.tone-gold .ap-kpi-val { color: var(--jsti-gold); }
+.ap-kpi-item.tone-ok .ap-kpi-val { color: var(--ok); }
+.ap-kpi-item.tone-warn .ap-kpi-val { color: var(--warn); }
+.ap-kpi-item.tone-err .ap-kpi-val { color: var(--err); }
+
+.ap-rule-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--bg-soft);
+  border: 0.5px solid var(--hairline-soft);
+}
+.ap-rule-no {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--jsti-blue-soft);
+  color: var(--jsti-blue);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* 底部 1-10 直达编号胶囊 */
+.dock-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.dock-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-body);
+  text-decoration: none;
+  transition: all 0.16s var(--spring);
+}
+.dock-num:hover { background: var(--jsti-blue-soft); color: var(--jsti-blue); }
+.dock-num.active { background: var(--jsti-blue); color: #FFFFFF; box-shadow: 0 3px 10px rgba(0, 79, 162, 0.35); }
+html.is-embed body { padding-bottom: 24px; }
+html.is-embed .ap-topbar { display: none; }

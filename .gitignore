@@ -1,0 +1,17 @@
+# 凭据与本地敏感配置（严禁提交）
+data/llm_config.json
+.env
+*.key
+*.pem
+
+# 本地运行缓存、临时上传与 480P 备份
+data/page_cache/
+data/uploads/
+data/generated_videos/orig_480p/
+
+# Python / macOS 临时文件
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.log

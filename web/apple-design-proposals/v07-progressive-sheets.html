@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V07 · 方案 07 · Progressive 渐进披露折叠层 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    .v7-wrap { max-width: 920px; margin: 24px auto 0; padding: 0 20px; display: grid; gap: 14px; }
+    .v7-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .v7-sheet {
+      background: var(--bg-card); border: 0.5px solid var(--hairline);
+      border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-card);
+    }
+    .v7-sheet-btn {
+      width: 100%; border: none; background: transparent; padding: 15px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer; text-align: left; color: var(--text-main);
+    }
+    .v7-sheet-btn:hover { background: var(--bg-soft); }
+    .v7-chev {
+      width: 26px; height: 26px; border-radius: 8px; background: var(--bg-subtle);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; color: var(--text-muted); transition: transform 0.26s var(--spring);
+    }
+    .v7-sheet.open .v7-chev { transform: rotate(180deg); background: var(--jsti-blue-soft); color: var(--jsti-blue); }
+    .v7-sheet-body {
+      display: none; padding: 0 18px 18px;
+      border-top: 0.5px solid var(--hairline-soft); padding-top: 16px;
+    }
+    .v7-sheet.open .v7-sheet-body { display: block; }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 07 · Progressive 渐进披露折叠层</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · Progressive Disclosure</span></span>
+    </div>
+  </header>
+
+<main class="v7-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(false);
+      kit.mountProposalDock('v07');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        const hints = ['默认展开 · 核心结论与红线 KPI', '默认展开 · 高清视频 / 互动 AR / 实拍', '按需展开 · 条款明细与对比表', '按需展开 · 测验留痕与整改台账'];
+        root.innerHTML = `
+          <div class="ap-prompt-bar">
+            <div class="ap-prompt-q">${kit.esc(d.question)}</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="ap-btn" id="v7-focus">仅看重点</button>
+              <button type="button" class="ap-btn primary" id="v7-all">展开全部</button>
+            </div>
+          </div>
+          ${bundle.sections.map((s, i) => `
+            <section class="v7-sheet ${i < 2 ? 'open' : ''}" data-sh="${i}">
+              <button type="button" class="v7-sheet-btn">
+                <span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span class="ap-badge pri">${s.num}</span>
+                  <strong style="font-size:15px;">${kit.esc(s.label)}</strong>
+                  <span style="font-size:12px;color:var(--text-muted);">${hints[i]}</span>
+                </span>
+                <span class="v7-chev">⌄</span>
+              </button>
+              <div class="v7-sheet-body">${s.html}</div>
+            </section>
+          `).join('')}
+        `;
+        root.querySelectorAll('.v7-sheet-btn').forEach(btn => {
+          btn.addEventListener('click', () => btn.closest('.v7-sheet').classList.toggle('open'));
+        });
+        root.querySelector('#v7-all').addEventListener('click', () => root.querySelectorAll('.v7-sheet').forEach(el => el.classList.add('open')));
+        root.querySelector('#v7-focus').addEventListener('click', () => root.querySelectorAll('.v7-sheet').forEach((el, i) => el.classList.toggle('open', i < 2)));
+        bundle.hydrate(root);
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

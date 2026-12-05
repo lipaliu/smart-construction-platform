@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSTI VI × Apple Design Skill · 10 版实时快切选型台</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    .studio-app {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-page);
+    }
+
+    /* 顶部统一控制栏：品牌 + 3 种对比视图 + 5 大模块联动 + 深浅色 */
+    .studio-top {
+      height: 56px;
+      flex-shrink: 0;
+      padding: 0 16px;
+      background: var(--bg-glass-strong);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+    .studio-seg {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 0.5px solid var(--hairline-soft);
+    }
+    .studio-seg button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s var(--spring);
+    }
+    .studio-seg button:hover { color: var(--text-main); }
+    .studio-seg button.active {
+      background: var(--bg-card);
+      color: var(--jsti-blue);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+    }
+
+    .studio-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+    }
+
+    /* ============ 视图 1：实时单屏快切（左侧 10 版清单 + 右侧真机实时视窗） ============ */
+    .view-single {
+      display: grid;
+      grid-template-columns: 276px minmax(0, 1fr);
+      width: 100%;
+      height: 100%;
+    }
+    .scheme-sidebar {
+      border-right: 0.5px solid var(--hairline);
+      background: var(--bg-soft);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .scheme-side-head {
+      padding: 11px 14px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      border-bottom: 0.5px solid var(--hairline-soft);
+    }
+    .scheme-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: grid;
+      gap: 5px;
+      align-content: start;
+    }
+    .scheme-item {
+      width: 100%;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 0.5px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      gap: 3px;
+      transition: all 0.16s var(--spring);
+      position: relative;
+    }
+    .scheme-item:hover { background: var(--bg-card); border-color: var(--hairline); }
+    .scheme-item.active {
+      background: var(--bg-card);
+      border: 1px solid var(--jsti-blue);
+      box-shadow: 0 4px 14px rgba(0, 79, 162, 0.12);
+    }
+    .scheme-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .scheme-num {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--jsti-blue-soft);
+      color: var(--jsti-blue);
+    }
+    .scheme-item.active .scheme-num { background: var(--jsti-blue); color: #fff; }
+    .scheme-star {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text-tertiary);
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .scheme-star.fav { color: #D97706; }
+    .scheme-name { font-size: 13px; font-weight: 700; color: var(--text-main); line-height: 1.3; }
+    .scheme-hig { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .single-stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      background: var(--bg-page);
+    }
+    .stage-info-bar {
+      padding: 9px 16px;
+      background: var(--bg-card);
+      border-bottom: 0.5px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .stage-iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: var(--bg-page);
+    }
+
+    /* ============ 视图 2：双版并排对比（A/B Split） ============ */
+    .view-compare {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+      gap: 1px;
+      background: var(--hairline);
+    }
+    .compare-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      background: var(--bg-page);
+    }
+    .compare-bar {
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border-bottom: 0.5px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .compare-select {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 0.5px solid var(--hairline);
+      background: var(--bg-soft);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* ============ 视图 3：10 版真图缩略实景墙（Live Scaled Grid） ============ */
+    .view-wall {
+      display: none;
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 18px 20px 36px;
+    }
+    .wall-grid {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+      gap: 18px;
+    }
+    .wall-card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--hairline);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.22s var(--spring), border-color 0.18s;
+    }
+    .wall-card:hover { transform: translateY(-4px); border-color: var(--jsti-blue); }
+    .wall-frame-box {
+      position: relative;
+      height: 256px;
+      overflow: hidden;
+      background: var(--bg-page);
+      border-bottom: 0.5px solid var(--hairline-soft);
+      cursor: pointer;
+    }
+    .wall-frame-box iframe {
+      width: 1280px;
+      height: 760px;
+      border: none;
+      transform: scale(0.355);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+    .wall-overlay {
+      position: absolute;
+      inset: 0;
+      background: transparent;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 10px;
+      transition: background 0.18s;
+    }
+    .wall-card:hover .wall-overlay { background: rgba(0, 79, 162, 0.08); }
+    .wall-foot {
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-app">
+    <header class="studio-top">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="/" class="ap-brand">
+          <span class="jsti-mark">JSTI</span>
+          <span>10 版回答排版选型台</span>
+        </a>
+        <div class="studio-seg" id="view-switch">
+          <button type="button" class="active" data-view="single">实时单屏快切</button>
+          <button type="button" data-view="compare">双版并排对比 A/B</button>
+          <button type="button" data-view="wall">10 版实景墙</button>
+        </div>
+      </div>
+
+      <!-- 同步切换 5 大业务模块（所有视窗实时联动，无需刷新） -->
+      <div class="studio-seg" id="sync-mod-nav" title="同步切换当前预览的业务模块">
+        <button type="button" class="active" data-mod="p1">安全交底</button>
+        <button type="button" data-mod="p2">质量通病</button>
+        <button type="button" data-mod="p3">视觉识别</button>
+        <button type="button" data-mod="p4">规范图纸</button>
+        <button type="button" data-mod="p5">方案审查</button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:7px;">
+        <button type="button" class="ap-btn" id="btn-sync-theme" style="padding:5px 11px;font-size:12px;">深浅切换</button>
+        <a href="/" class="ap-btn primary" style="padding:5px 11px;font-size:12px;">返回平台 ↗</a>
+      </div>
+    </header>
+
+    <div class="studio-body">
+      <!-- 1. 实时单屏快切 -->
+      <section class="view-single" id="view-single">
+        <aside class="scheme-sidebar">
+          <div class="scheme-side-head">
+            <span>点选或按键盘 ↑ / ↓ 瞬时切换</span>
+            <span id="fav-count" style="color:var(--jsti-gold);font-weight:700;">已标星 0</span>
+          </div>
+          <div class="scheme-list" id="scheme-list"></div>
+        </aside>
+        <div class="single-stage">
+          <div class="stage-info-bar">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="ap-badge pri" id="cur-id-badge">V01</span>
+              <strong id="cur-title" style="font-size:14.5px;"></strong>
+              <span id="cur-desc" style="font-size:12.5px;color:var(--text-muted);"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="ap-btn" id="btn-prev-s" style="padding:5px 10px;font-size:12px;">← 上一版</button>
+              <button type="button" class="ap-btn" id="btn-next-s" style="padding:5px 10px;font-size:12px;">下一版 →</button>
+              <button type="button" class="ap-btn" id="btn-to-compare" style="padding:5px 10px;font-size:12px;">拉入 A/B 对比</button>
+              <a id="btn-open-full" href="v01-inset-grouped.html" target="_blank" class="ap-btn primary" style="padding:5px 11px;font-size:12px;">独立全屏 ↗</a>
+            </div>
+          </div>
+          <iframe class="stage-iframe" id="single-iframe" title="当前方案实时预览"></iframe>
+        </div>
+      </section>
+
+      <!-- 2. 双版并排对比 A/B -->
+      <section class="view-compare" id="view-compare">
+        <div class="compare-pane">
+          <div class="compare-bar">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="ap-badge pri">方案 A</span>
+              <select class="compare-select" id="sel-a"></select>
+            </div>
+            <a id="open-a" target="_blank" class="ap-btn" style="padding:4px 9px;font-size:11.5px;">全屏 ↗</a>
+          </div>
+          <iframe class="stage-iframe" id="iframe-a" title="方案 A 对比预览"></iframe>
+        </div>
+        <div class="compare-pane">
+          <div class="compare-bar">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="ap-badge gold">方案 B</span>
+              <select class="compare-select" id="sel-b"></select>
+            </div>
+            <a id="open-b" target="_blank" class="ap-btn" style="padding:4px 9px;font-size:11.5px;">全屏 ↗</a>
+          </div>
+          <iframe class="stage-iframe" id="iframe-b" title="方案 B 对比预览"></iframe>
+        </div>
+      </section>
+
+      <!-- 3. 10 版实景缩略总览墙 -->
+      <section class="view-wall" id="view-wall">
+        <div class="wall-grid" id="wall-grid"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="shared-data.js"></script>
+  <script>
+    const kit = window.AppleProposalKit;
+    const LIST = window.PROPOSAL_LIST;
+    let isDark = kit.initTheme(false);
+    let viewMode = 'single'; // single | compare | wall
+    let activeMod = 'p1';
+    let singleIdx = 0;
+    let cmpA = 'v02', cmpB = 'v04';
+    let wallBuilt = false;
+    const favs = new Set(JSON.parse(localStorage.getItem('jsti_proposal_favs') || '[]'));
+
+    function saveFavs() {
+      localStorage.setItem('jsti_proposal_favs', JSON.stringify(Array.from(favs)));
+      document.getElementById('fav-count').textContent = `已标星 ${favs.size}`;
+    }
+
+    function buildUrl(file) {
+      return `${file}?embed=1&mod=${encodeURIComponent(activeMod)}&theme=${isDark ? 'dark' : 'light'}`;
+    }
+
+    function postToAllIframes(msg) {
+      document.querySelectorAll('iframe').forEach(f => {
+        try { f.contentWindow && f.contentWindow.postMessage(msg, '*'); } catch (_) {}
+      });
+    }
+
+    function renderSidebar() {
+      const box = document.getElementById('scheme-list');
+      box.innerHTML = LIST.map((p, i) => `
+        <div class="scheme-item ${i === singleIdx ? 'active' : ''}" data-idx="${i}">
+          <div class="scheme-item-top">
+            <span class="scheme-num">${p.id.toUpperCase()}</span>
+            <button type="button" class="scheme-star ${favs.has(p.id) ? 'fav' : ''}" data-fav="${p.id}" title="标星收藏候选">${favs.has(p.id) ? '★' : '☆'}</button>
+          </div>
+          <div class="scheme-name">${p.name}</div>
+          <div class="scheme-hig">${p.hig}</div>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.scheme-item').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-fav]')) return;
+          selectSingle(+el.dataset.idx);
+        });
+      });
+      box.querySelectorAll('[data-fav]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.fav;
+          if (favs.has(id)) favs.delete(id); else favs.add(id);
+          saveFavs();
+          renderSidebar();
+        });
+      });
+    }
+
+    function selectSingle(idx) {
+      singleIdx = (idx + LIST.length) % LIST.length;
+      const p = LIST[singleIdx];
+      document.getElementById('cur-id-badge').textContent = p.id.toUpperCase();
+      document.getElementById('cur-title').textContent = p.name;
+      document.getElementById('cur-desc').textContent = p.desc;
+      document.getElementById('btn-open-full').href = `${p.file}?mod=${encodeURIComponent(activeMod)}`;
+      document.getElementById('single-iframe').src = buildUrl(p.file);
+      renderSidebar();
+      const activeEl = document.querySelector(`.scheme-item[data-idx="${singleIdx}"]`);
+      if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+    }
+
+    function syncCompare() {
+      const pa = LIST.find(x => x.id === cmpA) || LIST[0];
+      const pb = LIST.find(x => x.id === cmpB) || LIST[3];
+      document.getElementById('sel-a').value = pa.id;
+      document.getElementById('sel-b').value = pb.id;
+      document.getElementById('open-a').href = `${pa.file}?mod=${encodeURIComponent(activeMod)}`;
+      document.getElementById('open-b').href = `${pb.file}?mod=${encodeURIComponent(activeMod)}`;
+      document.getElementById('iframe-a').src = buildUrl(pa.file);
+      document.getElementById('iframe-b').src = buildUrl(pb.file);
+    }
+
+    function buildWallIfNeeded() {
+      if (wallBuilt) {
+        postToAllIframes({ type: 'sync-mod', mod: activeMod });
+        postToAllIframes({ type: 'sync-theme', dark: isDark });
+        return;
+      }
+      wallBuilt = true;
+      const grid = document.getElementById('wall-grid');
+      grid.innerHTML = LIST.map((p, i) => `
+        <article class="wall-card">
+          <div class="wall-frame-box" data-pick-wall="${i}">
+            <iframe loading="lazy" src="${buildUrl(p.file)}" title="${p.name}"></iframe>
+            <div class="wall-overlay">
+              <span class="ap-badge pri" style="backdrop-filter:blur(8px);">点击放大体验 →</span>
+            </div>
+          </div>
+          <div class="wall-foot">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="scheme-num">${p.id.toUpperCase()}</span>
+                <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</strong>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${p.best}</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" class="ap-btn" style="padding:4px 9px;font-size:11.5px;" data-pick-wall="${i}">实时快切</button>
+              <a href="${p.file}?mod=${encodeURIComponent(activeMod)}" target="_blank" class="ap-btn primary" style="padding:4px 9px;font-size:11.5px;">全屏 ↗</a>
+            </div>
+          </div>
+        </article>
+      `).join('');
+      grid.querySelectorAll('[data-pick-wall]').forEach(el => {
+        el.addEventListener('click', () => {
+          singleIdx = +el.dataset.pickWall;
+          switchView('single');
+          selectSingle(singleIdx);
+        });
+      });
+    }
+
+    function switchView(v) {
+      viewMode = v;
+      document.querySelectorAll('#view-switch button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+      document.getElementById('view-single').style.display = v === 'single' ? 'grid' : 'none';
+      document.getElementById('view-compare').style.display = v === 'compare' ? 'grid' : 'none';
+      document.getElementById('view-wall').style.display = v === 'wall' ? 'block' : 'none';
+      if (v === 'compare') syncCompare();
+      if (v === 'wall') buildWallIfNeeded();
+    }
+
+    // 初始化对比下拉选项
+    const optHtml = LIST.map(p => `<option value="${p.id}">${p.id.toUpperCase()} · ${p.name}</option>`).join('');
+    document.getElementById('sel-a').innerHTML = optHtml;
+    document.getElementById('sel-b').innerHTML = optHtml;
+    document.getElementById('sel-a').addEventListener('change', (e) => { cmpA = e.target.value; syncCompare(); });
+    document.getElementById('sel-b').addEventListener('change', (e) => { cmpB = e.target.value; syncCompare(); });
+
+    document.querySelectorAll('#view-switch button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    document.querySelectorAll('#sync-mod-nav button').forEach(b => b.addEventListener('click', () => {
+      activeMod = b.dataset.mod;
+      document.querySelectorAll('#sync-mod-nav button').forEach(x => x.classList.toggle('active', x.dataset.mod === activeMod));
+      postToAllIframes({ type: 'sync-mod', mod: activeMod });
+      document.getElementById('btn-open-full').href = `${LIST[singleIdx].file}?mod=${encodeURIComponent(activeMod)}`;
+    }));
+    document.getElementById('btn-sync-theme').addEventListener('click', () => {
+      isDark = kit.toggleTheme();
+      postToAllIframes({ type: 'sync-theme', dark: isDark });
+    });
+    document.getElementById('btn-prev-s').addEventListener('click', () => selectSingle(singleIdx - 1));
+    document.getElementById('btn-next-s').addEventListener('click', () => selectSingle(singleIdx + 1));
+    document.getElementById('btn-to-compare').addEventListener('click', () => {
+      cmpA = LIST[singleIdx].id;
+      cmpB = LIST[(singleIdx + 1) % LIST.length].id;
+      switchView('compare');
+    });
+
+    // 键盘快捷键：↑ / ↓ 或 ← / → 瞬时切方案，1~9 / 0 直达 V01~V10
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (viewMode !== 'single') return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); selectSingle(singleIdx + 1); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); selectSingle(singleIdx - 1); }
+      else if (/^[1-9]$/.test(e.key)) selectSingle(parseInt(e.key, 10) - 1);
+      else if (e.key === '0') selectSingle(9);
+    });
+
+    saveFavs();
+    selectSingle(0);
+  </script>
+</body>
+</html>

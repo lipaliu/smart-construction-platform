@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02 质量通病一键预防 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .layout { display: grid; grid-template-columns: 4.2fr 7.8fr; gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+    .d-item { width:100%; text-align:left; padding:14px 16px; border-radius:10px; border:1px solid var(--border-main); background:var(--bg-soft); color:var(--text-main); cursor:pointer; transition:all 0.2s var(--ease-editorial); }
+    .d-item:hover { border-color:var(--jsti-blue); }
+    .d-item.active { background:var(--jsti-blue-soft); border-color:var(--jsti-blue); box-shadow:0 0 0 1px var(--jsti-blue); }
+    @media print { header, .no-print { display:none !important; } .layout { grid-template-columns: 1fr !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="module-topbar no-print m-reveal">
+      <div>
+        <div class="eyebrow">02 · QUALITY-18 · DEFECTS PREVENTION</div>
+        <h1 style="margin:4px 0 0;font-size:21px;font-weight:800;">施工质量通病一键查询与班前预防卡</h1>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">覆盖桥梁箱梁、支座、改扩建路基拼接与软基水泥搅拌桩，输出可直接执行的现场必查清单</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-sm" onclick="window.print()">打印班前预防卡</button>
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div class="no-print" style="display:grid;gap:16px;">
+        <div class="card m-reveal" style="padding:18px;display:grid;gap:12px;">
+          <div class="seg-tabs" id="cat-seg" style="width:100%;justify-content:space-between;">
+            <div class="seg-indicator"></div>
+            <button class="seg-btn active" data-cat="all" style="padding:6px 10px;font-size:12.5px;">全部</button>
+            <button class="seg-btn" data-cat="桥梁工程" style="padding:6px 10px;font-size:12.5px;">桥梁</button>
+            <button class="seg-btn" data-cat="路基拓宽" style="padding:6px 10px;font-size:12.5px;">路基拼接</button>
+            <button class="seg-btn" data-cat="软基处理" style="padding:6px 10px;font-size:12.5px;">软基</button>
+          </div>
+          <input id="q-in" class="input" placeholder="输入症状或工序（裂缝、拼接、支座、压浆）…" />
+          <div id="defect-list" style="display:grid;gap:8px;"></div>
+        </div>
+
+        <div class="card m-reveal" style="padding:18px;display:grid;gap:10px;">
+          <div class="eyebrow">NEW KNOWLEDGE</div>
+          <strong style="font-size:14.5px;">沉淀新项目质量通病（写入 SQLite）</strong>
+          <select id="add-cat" class="select">
+            <option value="桥梁工程">桥梁工程</option>
+            <option value="路基拓宽">路基拓宽</option>
+            <option value="软基处理">软基处理</option>
+          </select>
+          <input id="add-title" class="input" placeholder="通病名称（如：桥梁伸缩缝锚固混凝土开裂）" />
+          <input id="add-prev" class="input" placeholder="预防办法（逗号分隔多条）" />
+          <button id="btn-add-defect" class="btn btn-primary btn-sm">保存到通病库</button>
+        </div>
+      </div>
+
+      <div style="display:grid;gap:16px;">
+        <div id="detail-card" class="card m-reveal" style="padding:22px 24px;display:grid;gap:16px;"></div>
+
+        <div class="card no-print m-reveal" style="padding:18px 22px;">
+          <strong style="font-size:14.5px;display:block;margin-bottom:10px;">班前现场排查留痕台账</strong>
+          <div id="logs-box" style="display:grid;gap:8px;font-size:13px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p2');
+    MotionKit.revealStagger('.m-reveal', 45);
+    const catCtrl = MotionKit.bindSharedIndicator('#cat-seg', '.seg-btn', '.seg-indicator');
+    let curCat = 'all', curQ = '', defects = [], logs = [], selectedId = null;
+
+    async function loadDefects() {
+      const data = await SB.get(`/api/defects/list?category=${encodeURIComponent(curCat)}&q=${encodeURIComponent(curQ)}`);
+      defects = data.defects || [];
+      logs = data.logs || [];
+      if (defects.length && !defects.find(d => d.id === selectedId)) selectedId = defects[0].id;
+      renderList();
+      renderDetail();
+      renderLogs();
+    }
+
+    function renderList() {
+      const el = document.getElementById('defect-list');
+      el.innerHTML = defects.map(d => `
+        <button class="d-item ${d.id === selectedId ? 'active' : ''}" data-id="${d.id}">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;">
+            <span style="color:var(--jsti-gold);font-weight:700;">${d.category}</span>
+            <span class="badge badge-warn">${d.risk_level}</span>
+          </div>
+          <div style="font-weight:700;font-size:13.5px;">${d.title}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${d.applicable_sites}</div>
+        </button>
+      `).join('') || '<div style="text-align:center;color:var(--text-muted);padding:16px;">无匹配条目</div>';
+      el.querySelectorAll('.d-item').forEach(b => b.addEventListener('click', () => { selectedId = +b.dataset.id; renderList(); renderDetail(); }));
+    }
+
+    function renderDetail() {
+      const cur = defects.find(d => d.id === selectedId);
+      const box = document.getElementById('detail-card');
+      if (!cur) { box.innerHTML = '<div style="color:var(--text-muted);">请选择左侧质量通病</div>'; return; }
+
+      box.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border-soft);">
+          <div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:5px;">
+              <span class="badge badge-pri">${cur.category}</span>
+              <span class="badge badge-warn">${cur.risk_level}</span>
+            </div>
+            <h2 style="margin:0;font-size:19px;font-weight:800;">${cur.title}</h2>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">适用工点：${cur.applicable_sites}</div>
+          </div>
+          ${cur.ref_doc_id ? `<button class="btn btn-sm no-print" onclick="SB.openPdfPreview(${cur.ref_doc_id}, ${cur.ref_page || 1})">查看关联规范原页</button>` : ''}
+        </div>
+
+        <div class="subcard" style="padding:14px 16px;border-left:3px solid var(--jsti-gold);font-size:14px;">
+          <strong style="color:var(--jsti-gold);">同类项目历史案例警示：</strong>
+          <span style="color:var(--text-body);">${cur.history_case}</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+          <div class="subcard" style="padding:15px;">
+            <strong style="color:var(--danger);display:block;margin-bottom:6px;font-size:13.5px;">核心致病成因</strong>
+            <ul style="margin:0;padding-left:18px;color:var(--text-body);font-size:13.5px;">${cur.causes.map(c => `<li>${c}</li>`).join('')}</ul>
+          </div>
+          <div class="subcard" style="padding:15px;">
+            <strong style="color:var(--success);display:block;margin-bottom:6px;font-size:13.5px;">提前预防办法</strong>
+            <ul style="margin:0;padding-left:18px;color:var(--text-body);font-size:13.5px;">${cur.preventions.map(p => `<li>${p}</li>`).join('')}</ul>
+          </div>
+        </div>
+
+        <div class="subcard" style="padding:16px;display:grid;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:14.5px;">班前现场必查勾选清单</strong>
+            <span id="chk-cnt" class="badge badge-pri">已核查 0 / ${cur.checklist.length}</span>
+          </div>
+          <div style="display:grid;gap:8px;">
+            ${cur.checklist.map(item => `
+              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13.5px;">
+                <input type="checkbox" class="chk-item" value="${item.replace(/"/g,'&quot;')}" style="width:16px;height:16px;margin-top:3px;accent-color:var(--jsti-blue);" />
+                <span>${item}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px;border-top:1px solid var(--border-soft);">
+            <input id="insp-name" class="input" style="width:140px;" value="刘质检" placeholder="检查人" />
+            <input id="insp-site" class="input" style="flex:1;min-width:180px;" value="${cur.applicable_sites}" placeholder="施工工点" />
+            <button id="btn-save-chk" class="btn btn-primary btn-sm">提交班前排查留痕</button>
+          </div>
+        </div>
+
+        <div style="font-size:12.5px;color:var(--text-muted);"><strong>规范与图纸依据：</strong>${cur.std_ref}</div>
+      `;
+
+      box.querySelectorAll('.chk-item').forEach(ck => ck.addEventListener('change', () => {
+        const n = box.querySelectorAll('.chk-item:checked').length;
+        document.getElementById('chk-cnt').textContent = `已核查 ${n} / ${cur.checklist.length}`;
+      }));
+      document.getElementById('btn-save-chk').addEventListener('click', async () => {
+        const checked = Array.from(box.querySelectorAll('.chk-item:checked')).map(x => x.value);
+        await SB.post('/api/defects/checklog', {
+          defect_id: cur.id,
+          inspector: document.getElementById('insp-name').value,
+          site_name: document.getElementById('insp-site').value,
+          checked_items: checked,
+          total_items: cur.checklist.length
+        });
+        loadDefects();
+      });
+    }
+
+    function renderLogs() {
+      document.getElementById('logs-box').innerHTML = logs.map(l => {
+        const arr = JSON.parse(l.checked_items_json || '[]');
+        return `
+          <div class="subcard" style="padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+            <div><strong>${l.inspector}</strong> · ${l.site_name}</div>
+            <div><span class="badge ${arr.length === l.total_items ? 'badge-ok' : 'badge-warn'}">核查 ${arr.length}/${l.total_items} 项</span> <span style="font-family:monospace;color:var(--text-muted);margin-left:6px;">${l.created_at}</span></div>
+          </div>
+        `;
+      }).join('') || '<div style="color:var(--text-muted);">暂无排查记录，勾选上方检查清单并提交即可留痕。</div>';
+    }
+
+    document.querySelectorAll('#cat-seg .seg-btn').forEach(b => b.addEventListener('click', () => {
+      curCat = b.dataset.cat;
+      document.querySelectorAll('#cat-seg .seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      if (catCtrl) catCtrl.update(b);
+      loadDefects();
+    }));
+    document.getElementById('q-in').addEventListener('input', e => { curQ = e.target.value.trim(); loadDefects(); });
+    document.getElementById('btn-add-defect').addEventListener('click', async () => {
+      const title = document.getElementById('add-title').value.trim();
+      const prevRaw = document.getElementById('add-prev').value.trim();
+      if (!title) return;
+      const prevList = prevRaw ? prevRaw.split(/[，,；;]/).map(s => s.trim()).filter(Boolean) : ['按现行规范落实过程旁站'];
+      await SB.post('/api/defects/add', { category: document.getElementById('add-cat').value, title, preventions: prevList, checklist: prevList });
+      document.getElementById('add-title').value = '';
+      document.getElementById('add-prev').value = '';
+      loadDefects();
+    });
+
+    loadDefects();
+
+    // 接入「测试样本库」一键灌入并执行钩子
+    window.SB_RUN_SAMPLE = async (sample) => {
+      let p = {};
+      try { p = JSON.parse(sample.input_payload || '{}'); } catch (_) { p = { query: sample.input_payload || '' }; }
+      curCat = p.category || 'all';
+      curQ = p.query || '';
+      document.getElementById('q-in').value = curQ;
+      document.querySelectorAll('#cat-seg .seg-btn').forEach(x => {
+        x.classList.toggle('active', x.dataset.cat === curCat);
+        if (x.dataset.cat === curCat && catCtrl) catCtrl.update(x);
+      });
+      await loadDefects();
+      if (sample.image_url) {
+        const box = document.getElementById('detail-card');
+        const imgBanner = document.createElement('div');
+        imgBanner.className = 'subcard';
+        imgBanner.style.cssText = 'padding:12px;border-left:3px solid var(--jsti-blue);display:grid;gap:8px;';
+        imgBanner.innerHTML = `<strong style="font-size:13px;color:var(--jsti-blue);">当前实测缺陷样本图：${sample.title}</strong><img src="${sample.image_url}" style="max-height:220px;border-radius:8px;object-fit:cover;border:1px solid var(--border-main);" />`;
+        box.prepend(imgBanner);
+      }
+      return `已检索质量通病：命中 ${defects.length} 条（首条：${defects[0] ? defects[0].title : '无'}）`;
+    };
+  </script>
+</body>
+</html>

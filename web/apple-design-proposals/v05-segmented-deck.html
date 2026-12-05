@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V05 · 方案 05 · Segmented 弹簧分段单屏卡 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    .v5-wrap { max-width: 920px; margin: 24px auto 0; padding: 0 20px; display: grid; gap: 16px; }
+    .v5-hero {
+      background: var(--bg-card); border: 0.5px solid var(--hairline);
+      border-radius: 20px; padding: 20px 22px; box-shadow: var(--shadow-card);
+      display: grid; gap: 14px;
+    }
+    .v5-seg-bar {
+      position: relative;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      padding: 4px; border-radius: 14px;
+      background: var(--bg-subtle); border: 0.5px solid var(--hairline-soft);
+    }
+    .v5-seg-ind {
+      position: absolute; top: 4px; left: 4px; height: calc(100% - 8px);
+      width: calc((100% - 16px) / 3);
+      border-radius: 10px; background: var(--bg-card);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
+      transition: transform 0.34s var(--spring-bounce);
+      pointer-events: none;
+    }
+    .v5-seg-tab {
+      position: relative; z-index: 1; border: none; background: transparent;
+      padding: 10px 12px; border-radius: 10px;
+      font-size: 13.5px; font-weight: 700; color: var(--text-muted);
+      cursor: pointer; transition: color 0.18s;
+    }
+    .v5-seg-tab.active { color: var(--jsti-blue); }
+    .v5-deck {
+      background: var(--bg-card); border: 0.5px solid var(--hairline);
+      border-radius: 20px; padding: 20px 22px; box-shadow: var(--shadow-card);
+      animation: deckIn 0.28s var(--spring) both;
+    }
+    @keyframes deckIn { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 05 · Segmented 弹簧分段单屏卡</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · Fluid Segmented Deck</span></span>
+    </div>
+  </header>
+
+<main class="v5-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(false);
+      kit.mountProposalDock('v05');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        const [s1, s2, s3, s4] = bundle.sections;
+        const tabs = [s2, s3, s4];
+        let tabIdx = 0;
+
+        function paintDeck() {
+          const deck = root.querySelector('#v5-deck-slot');
+          const ind = root.querySelector('#v5-seg-ind');
+          ind.style.transform = `translateX(calc(${tabIdx * 100}% + ${tabIdx * 4}px))`;
+          root.querySelectorAll('.v5-seg-tab').forEach((b, i) => b.classList.toggle('active', i === tabIdx));
+          deck.innerHTML = `<div class="v5-deck">${tabs[tabIdx].html}</div>`;
+          bundle.hydrate(deck);
+        }
+
+        root.innerHTML = `
+          <div class="ap-prompt-bar">
+            <div class="ap-prompt-q">${kit.esc(d.question)}</div>
+            <span class="ap-badge gold">极简零干扰</span>
+          </div>
+          <section class="v5-hero">${s1.html}</section>
+          <div class="v5-seg-bar">
+            <div class="v5-seg-ind" id="v5-seg-ind"></div>
+            ${tabs.map((t, i) => `<button type="button" class="v5-seg-tab ${i === 0 ? 'active' : ''}" data-ti="${i}">${t.num} · ${kit.esc(t.label)}</button>`).join('')}
+          </div>
+          <div id="v5-deck-slot"></div>
+        `;
+        root.querySelectorAll('.v5-seg-tab').forEach(b => b.addEventListener('click', () => {
+          tabIdx = +b.dataset.ti;
+          paintDeck();
+        }));
+        paintDeck();
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

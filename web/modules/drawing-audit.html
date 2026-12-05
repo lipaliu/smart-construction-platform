@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 图纸与专项方案合规审查 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .split-2 { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; align-items: start; }
+    @media (max-width: 980px) { .split-2 { grid-template-columns: 1fr; } }
+    .status-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .mini-kpi { padding: 13px 16px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--border-soft); }
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 紧凑品牌页头（自带「需求介绍」「关联源文件」） -->
+    <section class="module-topbar m-reveal">
+      <div>
+        <div class="eyebrow">05 · COMPLIANCE AUDIT · JTG/T D21 & JTG F90</div>
+        <h1 style="margin:4px 0 0;font-size:21px;font-weight:800;">施工图纸与专项方案合规审查</h1>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">以确定性工程规则引擎替代人工逐表翻查，自动输出红绿灯结论与总工签认台账</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-open-d21" class="btn btn-sm">查看 D21 规范原件</button>
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <!-- Motion Shared-Layout 弹簧滑动 3 步功能切换器 -->
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;" class="m-reveal">
+      <div class="seg-tabs" id="audit-seg">
+        <div class="seg-indicator"></div>
+        <button class="seg-btn active" data-tab="t1">01 审图报告与总工签认</button>
+        <button class="seg-btn" data-tab="t2">02 线形指标实时验算</button>
+        <button class="seg-btn" data-tab="t3">03 专项方案废止扫雷</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--text-muted);">原则：AI 负责抽取与定位 · 确定性算法负责数值红线判定 · 专业总工负责最终签认</div>
+    </div>
+
+    <!-- 面板 1：简洁清晰的真实审图台账 -->
+    <section id="panel-t1" class="card m-reveal" style="padding:22px;display:grid;gap:16px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <strong style="font-size:16.5px;" id="case-title">审图案例台账</strong>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:2px;" id="case-basis"></div>
+        </div>
+        <select id="case-sel" class="select" style="width:auto;font-weight:600;">
+          <option value="erling_interchange">真实交付物：珥陵互通线形指标审核报告（9项）</option>
+          <option value="dantu_scaffold_plan">专项初审：丹徒枢纽 E 匝道盘扣支架方案（5项）</option>
+        </select>
+      </div>
+
+      <!-- 直观 4 格红绿灯总览条 -->
+      <div class="status-strip" id="t1-kpis"></div>
+
+      <div style="overflow-x:auto;border:1px solid var(--border-main);border-radius:10px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
+          <thead>
+            <tr style="background:var(--bg-soft);border-bottom:1px solid var(--border-main);text-align:left;color:var(--text-muted);">
+              <th style="padding:11px 14px;">审查要点</th>
+              <th style="padding:11px 12px;">出处定位</th>
+              <th style="padding:11px 12px;white-space:nowrap;">判定</th>
+              <th style="padding:11px 12px;">实测值与规范比对</th>
+              <th style="padding:11px 14px;white-space:nowrap;">总工复核</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 面板 2：极简直观的互通线形指标实时验算器 -->
+    <section id="panel-t2" style="display:none;" class="split-2">
+      <div class="card" style="padding:20px;display:grid;gap:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:15.5px;">输入设计图纸线形参数</strong>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-preset-ok" class="btn btn-sm">标准合规</button>
+            <button id="btn-preset-fail" class="btn btn-sm btn-gold">超限测试</button>
+          </div>
+        </div>
+
+        <div class="subcard" style="padding:14px;display:grid;gap:10px;">
+          <div style="font-size:12px;font-weight:700;color:var(--jsti-blue);">主线线形指标（表5.5.1 ~ 5.5.3）</div>
+          <div class="form-2col">
+            <div><label style="font-size:12px;color:var(--text-muted);">主线设计速度</label><select id="c-vmain" class="select"><option value="120" selected>120 km/h</option><option value="100">100 km/h</option><option value="80">80 km/h</option></select></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">主线最小圆半径 (m)</label><input id="c-mr" type="number" class="input" value="5600" /></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">主线最大纵坡 (%)</label><input id="c-mg" type="number" step="0.1" class="input" value="1.6" /></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">凸/凹竖曲线半径 (m)</label><input id="c-mc" type="number" class="input" value="29000" /></div>
+          </div>
+        </div>
+
+        <div class="subcard" style="padding:14px;display:grid;gap:10px;">
+          <div style="font-size:12px;font-weight:700;color:var(--jsti-gold);">匝道线形指标（表8.2.1 ~ 8.3.2）</div>
+          <div class="form-2col">
+            <div><label style="font-size:12px;color:var(--text-muted);">匝道设计速度</label><select id="c-vramp" class="select"><option value="60">60 km/h</option><option value="50">50 km/h</option><option value="40" selected>40 km/h</option><option value="30">30 km/h</option></select></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">匝道最小圆半径 (m)</label><input id="c-rr" type="number" class="input" value="60" /></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">匝道最大纵坡 (%)</label><input id="c-rg" type="number" step="0.1" class="input" value="3.8" /></div>
+            <div><label style="font-size:12px;color:var(--text-muted);">匝道最大超高 (%)</label><input id="c-rse" type="number" step="0.5" class="input" value="6.0" /></div>
+          </div>
+        </div>
+
+        <button id="btn-calc" class="btn btn-primary" style="width:100%;">执行确定性规范复算</button>
+      </div>
+
+      <div class="card" style="padding:20px;display:grid;gap:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:15.5px;">实时合规验算报告（7 项确定性校核）</strong>
+          <div id="calc-summary" style="display:flex;gap:6px;"></div>
+        </div>
+        <div id="calc-cards" style="display:grid;gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- 面板 3：专项施工方案废止规范与强条自动扫雷 -->
+    <section id="panel-t3" style="display:none;" class="split-2">
+      <div class="card" style="padding:20px;display:grid;gap:12px;">
+        <strong style="font-size:15.5px;">粘贴或输入待审专项施工方案文本</strong>
+        <input id="plan-name" class="input" value="G4011 丹徒枢纽 E 匝道桥盘扣支架专项方案（初稿）" />
+        <textarea id="plan-text" class="textarea" rows="9">1. 编制依据：
+本专项方案依据《公路桥涵施工技术规范》(JTG/T F50-2011)、《公路路基施工技术规范》(JTG F10-2006)及《公路工程施工安全技术规程》(JTJ 076-1995)编制。
+2. 支架结构参数：
+丹徒枢纽 E 匝道桥第 1 联现浇箱梁支架最大搭设高度 26.5m，箱梁腹板下加密区立杆纵横间距采用 0.6×0.9m；
+附件力学计算书中，荷载输入按腹板立杆间距 0.6×0.6m 建模验算承载力满足要求。</textarea>
+        <button id="btn-scan" class="btn btn-primary">对照本地 220 本废止库与强条扫雷</button>
+      </div>
+
+      <div class="card" style="padding:20px;display:grid;gap:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:15.5px;">自动扫雷诊断结果</strong>
+          <span id="scan-stat" style="font-size:13px;font-weight:700;"></span>
+        </div>
+        <div id="scan-results" style="display:grid;gap:10px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p5');
+    MotionKit.revealStagger('.m-reveal', 45);
+
+    const segCtrl = MotionKit.bindSharedIndicator('#audit-seg', '.seg-btn', '.seg-indicator');
+    document.querySelectorAll('#audit-seg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#audit-seg .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (segCtrl) segCtrl.update(btn);
+        ['t1', 't2', 't3'].forEach(t => {
+          document.getElementById('panel-' + t).style.display = (btn.dataset.tab === t) ? 'grid' : 'none';
+        });
+      });
+    });
+
+    async function loadAuditItems() {
+      const ckey = document.getElementById('case-sel').value;
+      const data = await SB.get(`/api/audit/items?case=${encodeURIComponent(ckey)}`);
+      const items = data.items || [];
+      if (items[0]) {
+        document.getElementById('case-title').textContent = items[0].case_title;
+        document.getElementById('case-basis').textContent = '审查依据：' + items[0].basis;
+      }
+      const okCnt = items.filter(x => x.severity === 'ok').length;
+      const warnCnt = items.filter(x => x.severity === 'warn').length;
+      const errCnt = items.filter(x => x.severity === 'err').length;
+      const signedCnt = items.filter(x => x.reviewer_status === 'approved').length;
+
+      document.getElementById('t1-kpis').innerHTML = `
+        <div class="mini-kpi"><div style="font-size:12px;color:var(--text-muted);">合格通过</div><div style="font-size:22px;font-weight:800;font-family:Roboto,monospace;color:var(--success);">${okCnt} 项</div></div>
+        <div class="mini-kpi"><div style="font-size:12px;color:var(--text-muted);">提示 / 另项核查</div><div style="font-size:22px;font-weight:800;font-family:Roboto,monospace;color:var(--warning);">${warnCnt} 项</div></div>
+        <div class="mini-kpi"><div style="font-size:12px;color:var(--text-muted);">红线拦截</div><div style="font-size:22px;font-weight:800;font-family:Roboto,monospace;color:var(--danger);">${errCnt} 项</div></div>
+        <div class="mini-kpi"><div style="font-size:12px;color:var(--text-muted);">总工已签认</div><div style="font-size:22px;font-weight:800;font-family:Roboto,monospace;color:var(--jsti-blue);">${signedCnt} / ${items.length}</div></div>
+      `;
+
+      document.getElementById('audit-tbody').innerHTML = items.map(r => {
+        const bCls = r.severity === 'ok' ? 'badge-ok' : r.severity === 'warn' ? 'badge-warn' : 'badge-err';
+        const signed = r.reviewer_status === 'approved';
+        const rejected = r.reviewer_status === 'rejected';
+        return `
+          <tr style="border-bottom:1px solid var(--border-soft);">
+            <td style="padding:11px 14px;font-weight:700;">${r.check_point}</td>
+            <td style="padding:11px 12px;font-family:monospace;font-size:12px;color:var(--text-muted);">${r.location}</td>
+            <td style="padding:11px 12px;white-space:nowrap;"><span class="badge ${bCls}">${r.ai_result}</span></td>
+            <td style="padding:11px 12px;color:var(--text-body);">${r.reason}</td>
+            <td style="padding:11px 14px;white-space:nowrap;">
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm ${signed ? 'btn-primary' : ''}" onclick="signItem(${r.id}, '${signed ? 'pending' : 'approved'}')">${signed ? '已采纳' : '采纳'}</button>
+                <button class="btn btn-sm" style="${rejected ? 'border-color:var(--danger);color:var(--danger);' : ''}" onclick="signItem(${r.id}, '${rejected ? 'pending' : 'rejected'}')">${rejected ? '已退回' : '退回'}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+    async function signItem(id, status) {
+      await SB.post('/api/audit/sign', { id, reviewer_status: status });
+      loadAuditItems();
+    }
+    document.getElementById('case-sel').addEventListener('change', loadAuditItems);
+
+    async function runCalc() {
+      const res = await SB.post('/api/audit/calc-interchange', {
+        name: 'G4011 上党互通验算',
+        main_speed: +document.getElementById('c-vmain').value,
+        ramp_speed: +document.getElementById('c-vramp').value,
+        main_min_r: +document.getElementById('c-mr').value,
+        main_max_grade: +document.getElementById('c-mg').value,
+        main_crest_r: +document.getElementById('c-mc').value,
+        main_sag_r: 12000,
+        ramp_min_r: +document.getElementById('c-rr').value,
+        ramp_max_grade: +document.getElementById('c-rg').value,
+        ramp_superelev: +document.getElementById('c-rse').value
+      });
+      const s = res.summary;
+      document.getElementById('calc-summary').innerHTML = `
+        <span class="badge badge-ok">合格 ${s.ok}</span>
+        <span class="badge badge-warn">提示 ${s.warn}</span>
+        <span class="badge badge-err">红线 ${s.err}</span>
+      `;
+      document.getElementById('calc-cards').innerHTML = res.items.map(r => `
+        <div class="subcard" style="padding:12px 15px;border-left:3px solid ${r.severity === 'ok' ? 'var(--success)' : r.severity === 'warn' ? 'var(--warning)' : 'var(--danger)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <strong style="font-size:13.5px;">${r.check_point}</strong>
+            <span class="badge ${r.severity === 'ok' ? 'badge-ok' : r.severity === 'warn' ? 'badge-warn' : 'badge-err'}">${r.ai_result}</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-body);">${r.reason}</div>
+        </div>
+      `).join('');
+    }
+    document.getElementById('btn-calc').addEventListener('click', runCalc);
+    document.getElementById('btn-preset-ok').addEventListener('click', () => {
+      document.getElementById('c-mr').value = 5600;
+      document.getElementById('c-mg').value = 1.6;
+      document.getElementById('c-mc').value = 46000;
+      document.getElementById('c-rr').value = 60;
+      document.getElementById('c-rg').value = 3.8;
+      document.getElementById('c-rse').value = 6.0;
+      runCalc();
+    });
+    document.getElementById('btn-preset-fail').addEventListener('click', () => {
+      document.getElementById('c-mr').value = 1200;
+      document.getElementById('c-mg').value = 2.6;
+      document.getElementById('c-rr').value = 42;
+      document.getElementById('c-rg').value = 6.5;
+      document.getElementById('c-rse').value = 8.0;
+      runCalc();
+    });
+
+    async function runScan() {
+      const res = await SB.post('/api/audit/scan-plan', {
+        plan_name: document.getElementById('plan-name').value,
+        plan_text: document.getElementById('plan-text').value
+      });
+      document.getElementById('scan-stat').innerHTML = `<span style="color:var(--danger);">${res.err_count} 项红线错误</span> · <span style="color:var(--warning);">${res.warn_count} 项风险提示</span>`;
+      document.getElementById('scan-results').innerHTML = (res.findings || []).map(f => `
+        <div class="subcard" style="padding:14px 16px;border-left:3.5px solid ${f.severity === 'err' ? 'var(--danger)' : f.severity === 'warn' ? 'var(--warning)' : 'var(--success)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <strong style="font-size:14px;">${f.title}</strong>
+            <span class="badge ${f.severity === 'err' ? 'badge-err' : f.severity === 'warn' ? 'badge-warn' : 'badge-ok'}">${f.type}</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-body);">${f.detail}</div>
+        </div>
+      `).join('');
+    }
+    document.getElementById('btn-scan').addEventListener('click', runScan);
+
+    document.getElementById('btn-open-d21').addEventListener('click', async () => {
+      const d = await SB.get('/api/documents?q=JTGT%20D21-2014&status=active&limit=1');
+      if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 1);
+    });
+
+    loadAuditItems();
+    runCalc();
+    runScan();
+
+    // 接入「测试样本库」一键灌入线形验算或方案扫雷钩子
+    window.SB_RUN_SAMPLE = async (sample) => {
+      let p = null;
+      try { p = JSON.parse(sample.input_payload || ''); } catch (_) { p = null; }
+      const switchTab = (tabId) => {
+        const btn = document.querySelector(`#audit-seg .seg-btn[data-tab="${tabId}"]`);
+        if (btn) btn.click();
+      };
+
+      if (p && p.mode === 'calc') {
+        switchTab('t2');
+        if (p.main_speed) document.getElementById('c-vmain').value = p.main_speed;
+        if (p.ramp_speed) document.getElementById('c-vramp').value = p.ramp_speed;
+        if (p.main_min_r) document.getElementById('c-mr').value = p.main_min_r;
+        if (p.main_max_grade) document.getElementById('c-mg').value = p.main_max_grade;
+        if (p.main_crest_r) document.getElementById('c-mc').value = p.main_crest_r;
+        if (p.ramp_min_r) document.getElementById('c-rr').value = p.ramp_min_r;
+        if (p.ramp_max_grade) document.getElementById('c-rg').value = p.ramp_max_grade;
+        if (p.ramp_superelev) document.getElementById('c-rse').value = p.ramp_superelev;
+        await runCalc();
+        return '线形确定性验算结果：' + document.getElementById('calc-summary').textContent.replace(/\s+/g, ' ').trim();
+      }
+
+      // 默认作为专项施工方案文本送入 03 扫雷器
+      switchTab('t3');
+      document.getElementById('plan-name').value = sample.title || '测试样本方案';
+      document.getElementById('plan-text').value = (p && p.plan_text) ? p.plan_text : (sample.input_payload || '');
+      await runScan();
+      return '方案扫雷结果：' + document.getElementById('scan-stat').textContent.trim();
+    };
+  </script>
+</body>
+</html>

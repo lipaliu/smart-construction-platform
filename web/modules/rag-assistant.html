@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04 规范与图纸智搜 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .search-hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      border-radius: 14px;
+      padding: 24px 28px;
+      display: grid;
+      gap: 16px;
+      box-shadow: var(--shadow-xs);
+    }
+    .search-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .prompt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .prompt-card {
+      text-align: left;
+      padding: 12px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-soft);
+      cursor: pointer;
+      transition: border-color 0.18s ease, transform 0.2s var(--ease-editorial), background 0.18s ease;
+    }
+    .prompt-card:hover { border-color: var(--jsti-blue); background: var(--bg-card); transform: translateY(-2px); }
+
+    /* 左右双轨：左=技术规范条文，右=G4011 真实施工图纸画廊 */
+    .dual-track { display: grid; grid-template-columns: 6.5fr 5.5fr; gap: 20px; align-items: start; }
+    @media (max-width: 1040px) { .dual-track { grid-template-columns: 1fr; } }
+
+    .evidence-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 9px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .evidence-card:hover { border-color: color-mix(in srgb, var(--jsti-blue) 45%, var(--border-main)); box-shadow: var(--shadow-sm); }
+
+    .drawing-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.24s var(--ease-editorial), border-color 0.2s ease, box-shadow 0.24s ease;
+    }
+    .drawing-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--jsti-blue);
+      box-shadow: var(--shadow-sm);
+    }
+    .drawing-thumb {
+      height: 190px;
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+      position: relative;
+    }
+    .drawing-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      transition: transform 0.35s var(--ease-editorial);
+    }
+    .drawing-card:hover .drawing-thumb img { transform: scale(1.03); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="module-topbar m-reveal">
+      <div>
+        <div class="eyebrow">04 · QUALITY-8 · STANDARDS & DRAWINGS DUAL-TRACK</div>
+        <h1 style="margin:4px 0 0;font-size:21px;font-weight:800;">技术规范与设计图纸双轨智搜</h1>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">左侧精准定位现行规范条文，右侧同步渲染 G4011 真实施工图纸，点击即可高清放大与翻页</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-ocr-demo" class="btn btn-sm">实测 Vision OCR 纠偏</button>
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <!-- 居中智搜核心区 -->
+    <section class="search-hero m-reveal">
+      <div class="search-bar">
+        <input id="rag-q" class="input" style="flex:1;min-width:260px;padding:12px 16px;font-size:15px;" placeholder="输入工程问题（如：丹徒枢纽E匝道箱梁钢筋与压碎指标、路基拼接台阶、脚手架24m）…" value="丹徒枢纽 E匝道桥 箱梁 钢筋 压碎指标" />
+        <select id="rag-scope" class="select" style="width:auto;padding:11px 14px;">
+          <option value="all">双轨联查（图纸 + 规范）</option>
+          <option value="design">仅查 G4011 施工图纸</option>
+          <option value="standards">仅查现行规范库</option>
+        </select>
+        <button id="rag-go" class="btn btn-primary" style="padding:11px 22px;">立即检索</button>
+      </div>
+
+      <div class="prompt-grid">
+        <button class="prompt-card" data-q="丹徒枢纽 E匝道桥 箱梁 钢筋 压碎指标">
+          <div style="font-size:11.5px;font-weight:700;color:var(--jsti-gold);margin-bottom:3px;">桥梁图纸 + 施工规范联查</div>
+          <div style="font-size:13.5px;font-weight:700;color:var(--text-main);">丹徒枢纽 E 匝道桥箱梁钢筋与压碎指标？</div>
+        </button>
+        <button class="prompt-card" data-q="路基 拓宽 台阶 拼接">
+          <div style="font-size:11.5px;font-weight:700;color:var(--jsti-gold);margin-bottom:3px;">路基施工图 + 变更冲突核查</div>
+          <div style="font-size:13.5px;font-weight:700;color:var(--text-main);">改扩建新老路基拼接台阶规范与图纸差异？</div>
+        </button>
+        <button class="prompt-card" data-q="上党互通 直线 曲线 转角表 圆曲线">
+          <div style="font-size:11.5px;font-weight:700;color:var(--jsti-gold);margin-bottom:3px;">互通平面图 + 立交细则联查</div>
+          <div style="font-size:13.5px;font-weight:700;color:var(--text-main);">上党互通平面图与圆曲线最小半径要求？</div>
+        </button>
+        <button class="prompt-card" data-q="脚手架 24m 抽样检测 储油罐">
+          <div style="font-size:11.5px;font-weight:700;color:var(--jsti-gold);margin-bottom:3px;">高支模安全红线 + 桥梁支架</div>
+          <div style="font-size:13.5px;font-weight:700;color:var(--text-main);">脚手架超 24m 如何抽检？储油罐防火间距？</div>
+        </button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-top:10px;border-top:1px solid var(--border-soft);">
+        <label class="m-switch">
+          <input id="rag-filter-dep" type="checkbox" checked />
+          <span class="m-switch-track"><span class="m-switch-thumb"></span></span>
+          <span>开启「220 本废止旧标自动隔离」<span style="color:var(--text-muted);font-weight:500;">（关闭后可对比废止规范混入效果）</span></span>
+        </label>
+        <div id="result-meta" style="font-size:13px;color:var(--text-muted);font-weight:600;"></div>
+      </div>
+    </section>
+
+    <!-- 冲突与废止拦截提示条 -->
+    <div id="notices-box" style="display:grid;gap:10px;"></div>
+
+    <!-- 双轨并行展示区：左=规范条文，右=真实渲染的 G4011 施工图纸画廊 -->
+    <div class="dual-track">
+      <!-- 左侧：技术规范条文依据 -->
+      <section style="display:grid;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="eyebrow">STANDARDS & SPECIFICATIONS</div>
+            <h2 style="margin:2px 0 0;font-size:17px;font-weight:800;">匹配现行技术规范条文</h2>
+          </div>
+          <span id="std-count-badge" class="badge badge-ok">0 条</span>
+        </div>
+        <div id="std-list" style="display:grid;gap:12px;"></div>
+      </section>
+
+      <!-- 右侧：真实渲染的 G4011 施工图纸画廊 -->
+      <section style="display:grid;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="eyebrow">G4011 ENGINEERING DRAWINGS</div>
+            <h2 style="margin:2px 0 0;font-size:17px;font-weight:800;">匹配 G4011 工程施工图纸（点击高清看图）</h2>
+          </div>
+          <span id="design-count-badge" class="badge badge-pri">0 份</span>
+        </div>
+        <div id="design-gallery" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p4');
+    MotionKit.revealStagger('.m-reveal', 45);
+
+    async function loadThumb(imgEl, docId, pageNum) {
+      try {
+        const res = await SB.get(`/api/pdf/render?doc_id=${docId}&page=${pageNum}`);
+        if (res.ok && res.image_url) {
+          imgEl.src = res.image_url;
+          imgEl.style.display = 'block';
+          const ph = imgEl.parentElement.querySelector('.thumb-ph');
+          if (ph) ph.style.display = 'none';
+        }
+      } catch (_) {}
+    }
+
+    async function runSearch() {
+      const q = document.getElementById('rag-q').value.trim();
+      const scope = document.getElementById('rag-scope').value;
+      const filterDep = document.getElementById('rag-filter-dep').checked;
+      const incDep = filterDep ? '0' : '1';
+      if (!q) return;
+
+      document.getElementById('result-meta').textContent = '双轨检索中…';
+      const data = await SB.get(`/api/rag/search?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(scope)}&include_deprecated=${incDep}`);
+
+      const stds = scope === 'design' ? [] : (data.standard_results || []);
+      const designs = scope === 'standards' ? [] : (data.design_results || []);
+
+      document.getElementById('std-count-badge').textContent = `${stds.length} 条规范依据`;
+      document.getElementById('design-count-badge').textContent = `${designs.length} 份关联图纸`;
+      document.getElementById('result-meta').textContent = `同步召回 ${stds.length} 条规范 + ${designs.length} 份 G4011 图纸 · ${filterDep ? '已拦截废止旧标' : '对照模式'}`;
+
+      const nBox = document.getElementById('notices-box');
+      nBox.innerHTML = (data.conflict_notices || []).map(n => `
+        <div class="card" style="padding:13px 18px;border-left:3.5px solid ${n.level === 'warn' ? 'var(--warning)' : 'var(--jsti-blue)'};font-size:13.5px;">
+          <strong style="color:${n.level === 'warn' ? 'var(--warning)' : 'var(--jsti-blue)'};">${n.title}</strong>
+          <div style="margin-top:2px;color:var(--text-body);">${n.detail}</div>
+        </div>
+      `).join('');
+
+      // 渲染左侧：规范条文列表
+      const stdList = document.getElementById('std-list');
+      stdList.innerHTML = stds.map((r, idx) => `
+        <article class="evidence-card m-reveal" style="${r.status === 'deprecated' ? 'border-left:3.5px solid var(--danger);' : ''}">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <span class="badge badge-gold">0${idx + 1} · ${r.relevance}%</span>
+              <span class="badge ${r.status === 'active' ? 'badge-ok' : 'badge-err'}">${r.status === 'active' ? '现行有效' : '已废止旧标'}</span>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="SB.openPdfPreview(${r.doc_id}, ${r.page_num})">查看原件 P${r.page_num}</button>
+          </div>
+          <div style="font-weight:800;font-size:14.5px;color:var(--text-main);">${r.filename}</div>
+          ${r.status === 'deprecated' ? `<div class="badge badge-err" style="width:fit-content;">请勿采信 · 替代：${r.replaced_by}</div>` : ''}
+          <div class="subcard" style="padding:10px 12px;font-size:13px;color:var(--text-body);line-height:1.65;">${r.snippet.replace(/</g, '&lt;')}</div>
+        </article>
+      `).join('') || '<div class="card" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13.5px;">当前筛选条件下无规范条文记录</div>';
+
+      // 渲染右侧：真实施工图纸画廊（自动实时渲染本地 PDF 图纸缩略图）
+      const gal = document.getElementById('design-gallery');
+      gal.innerHTML = designs.map((d) => `
+        <article class="drawing-card m-reveal" onclick="SB.openPdfPreview(${d.doc_id}, ${d.page_num})">
+          <div class="drawing-thumb">
+            <span class="thumb-ph" style="font-size:12px;color:var(--text-muted);font-weight:600;">正在高清渲染本地图纸 P${d.page_num}…</span>
+            <img data-doc="${d.doc_id}" data-page="${d.page_num}" alt="${d.filename}" style="display:none;" />
+            <span class="badge badge-pri" style="position:absolute;top:10px;left:10px;backdrop-filter:blur(6px);">第 ${d.page_num} / ${d.page_count || '?'} 页</span>
+          </div>
+          <div style="padding:13px 15px;display:grid;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:11.5px;font-weight:700;color:var(--jsti-gold);">${d.sub_category}</span>
+              <span style="font-size:11.5px;font-family:monospace;color:var(--text-muted);">${d.size_mb} MB</span>
+            </div>
+            <div style="font-weight:800;font-size:13.5px;line-height:1.4;color:var(--text-main);">${d.filename.replace(/\.pdf$/i, '')}</div>
+            <div style="font-size:12px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+              <span>点击全屏查看并翻页</span>
+              <span style="color:var(--jsti-blue);font-weight:700;">放大看图 →</span>
+            </div>
+          </div>
+        </article>
+      `).join('') || '<div class="card" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13.5px;grid-column:1/-1;">当前筛选条件下无施工图纸记录</div>';
+
+      // 异步并发渲染右侧每张施工图纸的真实 PDF 缩略图
+      gal.querySelectorAll('img[data-doc]').forEach(img => {
+        loadThumb(img, img.dataset.doc, img.dataset.page);
+      });
+
+      MotionKit.revealStagger('#std-list .m-reveal, #design-gallery .m-reveal', 40);
+    }
+
+    document.getElementById('rag-go').addEventListener('click', runSearch);
+    document.getElementById('rag-scope').addEventListener('change', runSearch);
+    document.getElementById('rag-filter-dep').addEventListener('change', runSearch);
+    document.getElementById('rag-q').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+    document.querySelectorAll('.prompt-card').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('rag-q').value = b.dataset.q;
+      runSearch();
+    }));
+
+    document.getElementById('btn-ocr-demo').addEventListener('click', async () => {
+      const d = await SB.get('/api/documents?q=JTG%20F90-2015&status=active&limit=1');
+      if (d.items && d.items[0]) {
+        await SB.openPdfPreview(d.items[0].id, 16);
+        setTimeout(() => document.getElementById('sb-pdf-ocr-btn').click(), 380);
+      }
+    });
+
+    runSearch();
+
+    // 接入「测试样本库」一键灌入并执行双轨检索钩子
+    window.SB_RUN_SAMPLE = async (sample) => {
+      let p = {};
+      try { p = JSON.parse(sample.input_payload || '{}'); } catch (_) { p = { query: sample.input_payload || '' }; }
+      document.getElementById('rag-q').value = p.query || sample.input_payload || '';
+      if (p.scope) document.getElementById('rag-scope').value = p.scope;
+      if (typeof p.filter_deprecated === 'boolean') document.getElementById('rag-filter-dep').checked = p.filter_deprecated;
+      await runSearch();
+      return document.getElementById('result-meta').textContent || '已完成双轨检索';
+    };
+  </script>
+</body>
+</html>

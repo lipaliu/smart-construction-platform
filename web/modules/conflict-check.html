@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05 图纸变更与规范冲突核查 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .split-2 { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; align-items: start; }
+    @media (max-width: 980px) { .split-2 { grid-template-columns: 1fr; } }
+    .ev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 760px) { .ev-grid { grid-template-columns: 1fr; } }
+    .draw-card { border-radius: 10px; overflow: hidden; border: 1px solid var(--border-main); background: var(--bg-soft); cursor: pointer; transition: border-color 0.18s; }
+    .draw-card:hover { border-color: var(--jsti-blue); }
+    .draw-thumb { height: 164px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+    .draw-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="module-topbar m-reveal">
+      <div>
+        <div class="eyebrow">05 · QUALITY-8 · DRAWING &amp; NORM CONFLICT CHECK</div>
+        <h1 style="margin:4px 0 2px;font-size:21px;font-weight:800;">图纸变更与现行规范冲突核查</h1>
+        <div style="font-size:13px;color:var(--text-muted);">对接现行规范、施工图纸、设计变更与指挥部管理文件，核对指标偏差与新旧标准冲突并直出原件来源</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <div class="split-2">
+      <!-- 左侧：待核查图纸说明 / 设计变更单输入区 -->
+      <div class="card m-reveal" style="padding:20px;display:grid;gap:14px;">
+        <div>
+          <div class="eyebrow">INPUT · DRAWING / CHANGE / DIRECTIVE</div>
+          <strong style="font-size:15px;">粘贴施工图技术说明、设计变更或指标描述</strong>
+        </div>
+        <textarea id="cf-text" class="textarea" rows="8" placeholder="直接粘贴施工图说明、设计变更单或提问，例如：&#10;丹徒枢纽 E 匝道桥 0 号块施工图引用《公路桥涵施工技术规范》(JTJ 041-2000)，主筋间距允许偏差标注 ±18mm，C50 预应力箱梁粗集料压碎指标要求 ≤14%。"></textarea>
+        <div>
+          <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">设计变更 / 指挥部补充口径（可选）</label>
+          <input id="cf-change" class="input" placeholder="如：指挥部第 12 号管理文件要求箱梁粗集料压碎值严控 ≤10%" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-run-cf" class="btn btn-primary">执行跨文件冲突核查</button>
+          <button class="btn btn-sm" data-preset="bridge">示例：0号块钢筋+废止标</button>
+          <button class="btn btn-sm" data-preset="subgrade">示例：路基拼接压实度</button>
+          <button class="btn btn-sm" data-preset="scaffold">示例：26.5m 支架变更打架</button>
+        </div>
+      </div>
+
+      <!-- 右侧：实时冲突核查结论 + 本地真 PDF 原件来源 -->
+      <div style="display:grid;gap:16px;">
+        <div class="card m-reveal" style="padding:20px;display:grid;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <strong style="font-size:15.5px;">跨文件冲突核查结论</strong>
+            <div id="cf-summary" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+          <div id="cf-llm-box" style="display:none;"></div>
+          <div id="cf-findings" style="display:grid;gap:10px;"></div>
+        </div>
+
+        <div class="card m-reveal" style="padding:20px;display:grid;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:15px;">同步关联的本地原件依据（现行规范 + G4011 设计图纸）</strong>
+            <span id="cf-dep-badge" class="badge badge-ok">废止旧标防火墙已开启</span>
+          </div>
+          <div class="ev-grid">
+            <div id="cf-stds" style="display:grid;gap:8px;align-content:start;"></div>
+            <div id="cf-designs" style="display:grid;gap:8px;align-content:start;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p5');
+    MotionKit.revealStagger('.m-reveal', 45);
+    const esc = (s) => String(s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const PRESETS = {
+      bridge: {
+        text: '丹徒枢纽 E 匝道桥 0 号块现浇箱梁施工图说明：\n1. 依据《公路桥涵施工技术规范》(JTJ 041-2000) 及《公路工程技术标准》(JTG B01-2003) 施工；\n2. 受力主筋间距允许偏差 ±18mm，C50 预应力箱梁粗集料压碎指标 ≤14%。',
+        change: '请核对图纸说明与现行规范冲突，并输出现行条文与 G4011 图纸出处。'
+      },
+      subgrade: {
+        text: '镇江南互通改扩建段路基拓宽施工图变更说明：\n老路边坡开挖拼接台阶宽度采用 0.8m，高速公路上路床压实度按 94% 控制。',
+        change: '指挥部要求改扩建路基拼接按现行 JTG/T 3610-2019 与 JTG/T L11-2014 严控，请核对是否存在冲突。'
+      },
+      scaffold: {
+        text: '丹徒枢纽 M 匝道桥现浇箱梁盘扣支架搭设高度 26.5m，施工图正文标注腹板加密区立杆间距 0.6×0.9m，但设计变更附件计算书按立杆间距 0.6×0.6m 验算。',
+        change: '请核查跨文件参数冲突及安全强制条文漏项。'
+      }
+    };
+
+    async function runConflictCheck() {
+      const text = document.getElementById('cf-text').value.trim();
+      const change = document.getElementById('cf-change').value.trim();
+      if (!text && !change) return;
+      document.getElementById('cf-findings').innerHTML = '<div style="color:var(--text-muted);font-size:13px;">正在核对本地 220 本废止库、现行规范及 G4011 施工图纸…</div>';
+      const res = await SB.post('/api/conflict/check', { text, change_note: change });
+      if (!res.ok) return;
+
+      const s = res.summary;
+      document.getElementById('cf-summary').innerHTML = `
+        <span class="badge badge-err">红线冲突 ${s.err}</span>
+        <span class="badge badge-warn">效力提示 ${s.warn}</span>
+        <span class="badge badge-ok">核验通过 ${s.ok}</span>
+      `;
+      document.getElementById('cf-dep-badge').textContent = `已自动拦截 ${res.deprecated_blocked_count || 0} 本废止旧标`;
+
+      const llmBox = document.getElementById('cf-llm-box');
+      if (res.llm_summary) {
+        llmBox.style.display = 'block';
+        llmBox.innerHTML = `
+          <div class="subcard" style="padding:14px 16px;border-left:3.5px solid var(--jsti-blue);">
+            <strong style="color:var(--jsti-blue);display:block;margin-bottom:8px;font-size:12.5px;">大模型综合核查研判 · ${esc(SB.maskModelLabel(res.llm_model, 'cloud'))}</strong>
+            ${SB.renderMarkdown(res.llm_summary)}
+          </div>
+        `;
+      } else {
+        llmBox.style.display = 'none';
+      }
+
+      document.getElementById('cf-findings').innerHTML = (res.findings || []).map(f => `
+        <div class="subcard" style="padding:13px 15px;border-left:3.5px solid ${f.severity === 'err' ? 'var(--danger)' : f.severity === 'warn' ? 'var(--warning)' : 'var(--success)'};display:grid;gap:5px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">${esc(f.title)}</strong>
+            <span class="badge ${f.severity === 'err' ? 'badge-err' : f.severity === 'warn' ? 'badge-warn' : 'badge-ok'}">${esc(f.category)}</span>
+          </div>
+          <div style="font-size:13px;color:var(--text-body);line-height:1.6;">${esc(f.detail)}</div>
+          <div style="font-size:12px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
+            <span>依据来源：${esc(f.source || '')}</span>
+            ${f.doc_id ? `<button class="btn btn-sm" style="padding:2px 8px;font-size:11.5px;" onclick="SB.openPdfPreview(${f.doc_id}, ${f.page || 1})">查看原页</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('cf-stds').innerHTML = (res.standard_results || []).map(r => `
+        <div class="subcard" style="padding:11px 13px;display:grid;gap:5px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span class="badge badge-ok">现行有效</span>
+            <button class="btn btn-primary btn-sm" style="padding:2px 8px;font-size:11.5px;" onclick="SB.openPdfPreview(${r.doc_id}, ${r.page_num})">查看原件 P${r.page_num}</button>
+          </div>
+          <strong style="font-size:13px;">${esc(r.filename)}</strong>
+          <div style="font-size:12.2px;color:var(--text-body);line-height:1.55;">${esc(r.snippet)}</div>
+        </div>
+      `).join('') || '<div style="color:var(--text-muted);font-size:13px;">暂无关联现行规范片段</div>';
+
+      const dWrap = document.getElementById('cf-designs');
+      dWrap.innerHTML = (res.design_results || []).map(d => `
+        <div class="draw-card" onclick="SB.openPdfPreview(${d.doc_id}, ${d.page_num})">
+          <div class="draw-thumb">
+            <span class="ph" style="font-size:11.5px;color:var(--text-muted);">高清渲染图纸 P${d.page_num}…</span>
+            <img data-doc="${d.doc_id}" data-page="${d.page_num}" alt="${esc(d.filename)}" style="display:none;" />
+          </div>
+          <div style="padding:8px 10px;font-size:12.5px;font-weight:700;">${esc(d.filename.replace(/\.pdf$/i, ''))}</div>
+        </div>
+      `).join('') || '<div style="color:var(--text-muted);font-size:13px;">暂无关联施工图纸</div>';
+
+      dWrap.querySelectorAll('img[data-doc]').forEach(async (img) => {
+        try {
+          const rd = await SB.get(`/api/pdf/render?doc_id=${img.dataset.doc}&page=${img.dataset.page}&width=520`);
+          if (rd.ok && rd.image_url) {
+            img.src = rd.image_url;
+            img.style.display = 'block';
+            const ph = img.parentElement.querySelector('.ph');
+            if (ph) ph.style.display = 'none';
+          }
+        } catch (_) {}
+      });
+      return `冲突核查完成：红线 ${s.err} · 提示 ${s.warn} · 通过 ${s.ok}`;
+    }
+
+    document.getElementById('btn-run-cf').addEventListener('click', runConflictCheck);
+    document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+      const p = PRESETS[b.dataset.preset];
+      if (!p) return;
+      document.getElementById('cf-text').value = p.text;
+      document.getElementById('cf-change').value = p.change;
+      runConflictCheck();
+    }));
+
+    document.getElementById('cf-text').value = PRESETS.bridge.text;
+    document.getElementById('cf-change').value = PRESETS.bridge.change;
+    runConflictCheck();
+
+    window.SB_RUN_SAMPLE = async (sample) => {
+      document.getElementById('cf-text').value = sample.input_payload || sample.title;
+      document.getElementById('cf-change').value = '';
+      const out = await runConflictCheck();
+      if (sample.image_url) {
+        const fbox = document.getElementById('cf-findings');
+        const bp = document.createElement('div');
+        bp.className = 'subcard';
+        bp.style.cssText = 'padding:12px;border-left:3px solid var(--jsti-blue);display:grid;gap:8px;';
+        bp.innerHTML = `<strong style="font-size:13px;color:var(--jsti-blue);">本次核查对照图纸原件：${esc(sample.title)}</strong><div style="background:#fff;border-radius:8px;overflow:hidden;border:1px solid var(--border-main);"><img src="${sample.image_url}" style="width:100%;max-height:320px;object-fit:contain;display:block;cursor:zoom-in;" onclick="window.open('${sample.image_url}','_blank')" /></div>`;
+        fbox.prepend(bp);
+      }
+      return out;
+    };
+  </script>
+</body>
+</html>

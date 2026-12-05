@@ -1,0 +1,152 @@
+{
+  "real_v1.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "播音级清晰中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 10.02
+  },
+  "real_v2.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "播音级清晰中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 10.22
+  },
+  "real_v3.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "播音级清晰中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 7.55
+  },
+  "real_v4.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "播音级清晰中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 6.89
+  },
+  "real_v5.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "播音级清晰中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 8.96
+  },
+  "anim_v1.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 8.4
+  },
+  "anim_v2.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 6.73
+  },
+  "anim_v3.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 7.19
+  },
+  "anim_v4.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 8.9
+  },
+  "anim_v5.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (General 4x→1080P)",
+    "size_mb": 8.6
+  },
+  "stick_v1.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (Anime 4x→1080P)",
+    "size_mb": 2.39
+  },
+  "stick_v2.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (Anime 4x→1080P)",
+    "size_mb": 2.14
+  },
+  "stick_v3.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (Anime 4x→1080P)",
+    "size_mb": 2.39
+  },
+  "stick_v4.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (Anime 4x→1080P)",
+    "size_mb": 3.17
+  },
+  "stick_v5.mp4": {
+    "upscaled": true,
+    "width": 1920,
+    "height": 1080,
+    "duration_sec": 8,
+    "resolution_label": "1080P AI超分 · 16:9",
+    "audio_label": "高清降噪中文配音",
+    "source_label": "LibTV + Real-ESRGAN v3 (Anime 4x→1080P)",
+    "size_mb": 2.21
+  }
+}

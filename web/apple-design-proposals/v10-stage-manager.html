@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V10 · 方案 10 · Stage Manager 焦点舞台卡栈 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    .v10-wrap { max-width: 1340px; margin: 22px auto 0; padding: 0 22px; display: grid; gap: 16px; }
+    .v10-stage-grid {
+      display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start;
+    }
+    @media (max-width: 960px) { .v10-stage-grid { grid-template-columns: 1fr; } }
+    .v10-stack { display: grid; gap: 11px; }
+    .v10-thumb {
+      width: 100%; text-align: left; padding: 14px 15px; border-radius: 16px;
+      border: 0.5px solid var(--hairline); background: var(--bg-card);
+      box-shadow: var(--shadow-card); cursor: pointer;
+      display: grid; gap: 5px;
+      transform: perspective(700px) rotateY(4deg) scale(0.97);
+      transition: transform 0.28s var(--spring), border-color 0.2s, box-shadow 0.25s;
+    }
+    .v10-thumb:hover { transform: perspective(700px) rotateY(1deg) scale(0.99); border-color: var(--jsti-blue); }
+    .v10-thumb.active {
+      transform: none;
+      border: 1.5px solid var(--jsti-blue);
+      background: linear-gradient(145deg, var(--jsti-blue-soft), var(--bg-card));
+      box-shadow: 0 10px 26px rgba(0, 79, 162, 0.18);
+    }
+    .v10-focus {
+      background: var(--bg-card); border: 0.5px solid var(--hairline);
+      border-radius: 24px; padding: 22px 24px; box-shadow: var(--shadow-float);
+      display: grid; gap: 16px; min-height: 460px; align-content: start;
+      animation: stagePop 0.30s var(--spring) both;
+    }
+    @keyframes stagePop { from { opacity: 0; transform: scale(0.975) translateX(12px); } to { opacity: 1; transform: none; } }
+    .v10-focus-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding-bottom: 12px; border-bottom: 0.5px solid var(--hairline-soft);
+    }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 10 · Stage Manager 焦点舞台卡栈</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · iPadOS Stage Manager</span></span>
+    </div>
+  </header>
+
+<main class="v10-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(false);
+      kit.mountProposalDock('v10');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        let activeIdx = 1; // 默认聚焦最直观的影音/实拍主舞台，点击左侧卡栈任意切换！
+        let showAll = false;
+        const briefs = ['定性结论与 4 项硬指标', '1080P 影片 / AR / 实拍画布', '结构化条款与核查明细', '测验留痕与整改闭环操作'];
+
+        function paint() {
+          root.querySelectorAll('.v10-thumb').forEach((b, i) => b.classList.toggle('active', !showAll && i === activeIdx));
+          const stage = root.querySelector('#v10-stage-slot');
+          if (showAll) {
+            stage.innerHTML = `<div style="display:grid;gap:16px;">${bundle.sections.map(s => `
+              <section class="v10-focus" style="min-height:auto;">
+                <div class="v10-focus-head"><strong style="font-size:16px;">${s.num} · ${kit.esc(s.label)}</strong><span class="ap-eyebrow">STAGE</span></div>
+                ${s.html}
+              </section>
+            `).join('')}</div>`;
+          } else {
+            const s = bundle.sections[activeIdx];
+            stage.innerHTML = `
+              <section class="v10-focus">
+                <div class="v10-focus-head">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="ap-badge pri">${s.num} / 04</span>
+                    <strong style="font-size:17px;">${kit.esc(s.label)}</strong>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="ap-btn" id="v10-prev">← 上一板块</button>
+                    <button type="button" class="ap-btn primary" id="v10-next">下一板块 →</button>
+                  </div>
+                </div>
+                ${s.html}
+              </section>
+            `;
+            stage.querySelector('#v10-prev').addEventListener('click', () => { activeIdx = (activeIdx + 3) % 4; paint(); });
+            stage.querySelector('#v10-next').addEventListener('click', () => { activeIdx = (activeIdx + 1) % 4; paint(); });
+          }
+          bundle.hydrate(stage);
+        }
+
+        root.innerHTML = `
+          <div class="ap-prompt-bar">
+            <div class="ap-prompt-q">${kit.esc(d.question)}</div>
+            <button type="button" class="ap-btn" id="v10-toggle-all">切换全部平铺</button>
+          </div>
+          <div class="v10-stage-grid">
+            <aside class="v10-stack">
+              ${bundle.sections.map((s, i) => `
+                <button type="button" class="v10-thumb ${i === activeIdx ? 'active' : ''}" data-si="${i}">
+                  <span style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="ap-eyebrow">STAGE ${s.num}</span>
+                    <span style="font-size:11px;color:var(--text-tertiary);">点击聚焦</span>
+                  </span>
+                  <strong style="font-size:14px;color:var(--text-main);">${kit.esc(s.label)}</strong>
+                  <span style="font-size:12px;color:var(--text-muted);">${briefs[i]}</span>
+                </button>
+              `).join('')}
+            </aside>
+            <div id="v10-stage-slot"></div>
+          </div>
+        `;
+        root.querySelectorAll('.v10-thumb').forEach(b => b.addEventListener('click', () => {
+          showAll = false;
+          activeIdx = +b.dataset.si;
+          root.querySelector('#v10-toggle-all').textContent = '切换全部平铺';
+          paint();
+        }));
+        root.querySelector('#v10-toggle-all').addEventListener('click', (e) => {
+          showAll = !showAll;
+          e.target.textContent = showAll ? '返回台前聚焦' : '切换全部平铺';
+          paint();
+        });
+        paint();
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

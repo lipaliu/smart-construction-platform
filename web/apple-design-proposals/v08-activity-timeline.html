@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V08 · 方案 08 · Workflow 三段式工程闭环轴 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    .v8-wrap { max-width: 960px; margin: 24px auto 0; padding: 0 20px; display: grid; gap: 18px; }
+    .v8-timeline { position: relative; display: grid; gap: 18px; padding-left: 44px; }
+    .v8-timeline::before {
+      content: ""; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px;
+      background: linear-gradient(180deg, var(--jsti-blue), var(--jsti-gold));
+      opacity: 0.45;
+    }
+    .v8-step { position: relative; }
+    .v8-node {
+      position: absolute; left: -44px; top: 14px;
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--bg-card); border: 2px solid var(--jsti-blue);
+      color: var(--jsti-blue); font-family: ui-monospace, Menlo, monospace;
+      font-size: 12px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 79, 162, 0.16);
+    }
+    .v8-step.done .v8-node { background: var(--jsti-blue); color: #fff; }
+    .v8-step.action .v8-node { border-color: var(--jsti-gold); color: var(--jsti-gold); }
+    .v8-card {
+      background: var(--bg-card); border: 0.5px solid var(--hairline);
+      border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow-card);
+      display: grid; gap: 12px;
+    }
+    .v8-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 08 · Workflow 三段式工程闭环轴</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · Activity Workflow Track</span></span>
+    </div>
+  </header>
+
+<main class="v8-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(false);
+      kit.mountProposalDock('v08');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        const stages = [
+          { cls: 'done', st: '阶段 1 · 研判已完成', tone: 'ok' },
+          { cls: 'done', st: '阶段 2 · 实证已就绪', tone: 'pri' },
+          { cls: 'done', st: '阶段 3 · 条款已核对', tone: 'gold' },
+          { cls: 'action', st: '阶段 4 · 现场闭环中', tone: 'warn' }
+        ];
+        root.innerHTML = `
+          <div class="ap-prompt-bar">
+            <div class="ap-prompt-q">${kit.esc(d.question)}</div>
+            <span class="ap-badge pri">4 阶段闭环流</span>
+          </div>
+          <div class="v8-timeline">
+            ${bundle.sections.map((s, i) => `
+              <article class="v8-step ${stages[i].cls}">
+                <div class="v8-node">${s.num}</div>
+                <div class="v8-card">
+                  <div class="v8-head">
+                    <strong style="font-size:15px;">${kit.esc(s.label)}</strong>
+                    <span class="ap-badge ${stages[i].tone}">${stages[i].st}</span>
+                  </div>
+                  <div>${s.html}</div>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+        bundle.hydrate(root);
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

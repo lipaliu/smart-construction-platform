@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V03 · 方案 03 · Liquid Glass 悬浮玻璃空间层 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    body {
+      background:
+        radial-gradient(900px 460px at 14% 6%, rgba(0, 79, 162, 0.22), transparent 60%),
+        radial-gradient(760px 420px at 88% 12%, rgba(166, 131, 86, 0.18), transparent 62%),
+        var(--bg-page);
+    }
+    .v3-wrap { max-width: 980px; margin: 22px auto 0; padding: 0 22px; display: grid; gap: 18px; }
+    .v3-ornament {
+      position: sticky; top: 68px; z-index: 30;
+      margin: 0 auto;
+      display: inline-flex; align-items: center; gap: 4px; padding: 5px;
+      border-radius: 999px;
+      background: var(--bg-glass-strong);
+      backdrop-filter: saturate(200%) blur(28px);
+      -webkit-backdrop-filter: saturate(200%) blur(28px);
+      border: 0.5px solid rgba(212, 180, 131, 0.35);
+      box-shadow: 0 10px 30px rgba(12, 21, 38, 0.16);
+    }
+    .v3-orn-link {
+      padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      color: var(--text-body); text-decoration: none; transition: all 0.18s var(--spring);
+    }
+    .v3-orn-link:hover, .v3-orn-link.active { background: var(--jsti-blue); color: #fff; }
+    .v3-glass-card {
+      position: relative;
+      border-radius: 24px;
+      padding: 20px 22px;
+      background: var(--bg-glass);
+      backdrop-filter: saturate(190%) blur(28px);
+      -webkit-backdrop-filter: saturate(190%) blur(28px);
+      border: 0.5px solid var(--hairline);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--shadow-card);
+      display: grid; gap: 14px;
+      scroll-margin-top: 132px;
+    }
+    .v3-pill-head {
+      display: inline-flex; align-items: center; gap: 8px; width: fit-content;
+      padding: 4px 12px; border-radius: 999px;
+      background: var(--jsti-blue-soft); color: var(--jsti-blue);
+      font-size: 12px; font-weight: 800;
+    }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 03 · Liquid Glass 悬浮玻璃空间层</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · visionOS Liquid Glass</span></span>
+    </div>
+  </header>
+
+<main class="v3-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(true);
+      kit.mountProposalDock('v03');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        root.innerHTML = `
+          <div class="v3-ornament">
+            ${bundle.sections.map((s, i) => `<a href="#sec-${s.id}" class="v3-orn-link ${i === 0 ? 'active' : ''}">${s.num} ${kit.esc(s.label)}</a>`).join('')}
+          </div>
+          <div class="ap-prompt-bar" style="background:var(--bg-glass);backdrop-filter:blur(24px);">
+            <div class="ap-prompt-q">${kit.esc(d.question)}</div>
+            <span class="ap-badge gold">Liquid Glass</span>
+          </div>
+          ${bundle.sections.map(s => `
+            <section class="v3-glass-card" id="sec-${s.id}">
+              <span class="v3-pill-head">${s.num} · ${kit.esc(s.label)}</span>
+              <div>${s.html}</div>
+            </section>
+          `).join('')}
+        `;
+        root.querySelectorAll('.v3-orn-link').forEach(a => a.addEventListener('click', () => {
+          root.querySelectorAll('.v3-orn-link').forEach(x => x.classList.remove('active'));
+          a.classList.add('active');
+        }));
+        bundle.hydrate(root);
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

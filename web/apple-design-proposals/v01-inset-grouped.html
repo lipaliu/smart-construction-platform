@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V01 · 方案 01 · Inset Grouped 分组卡片流 | JSTI × Apple Design</title>
+  <link rel="stylesheet" href="shared-base.css" />
+  <style>
+
+    .v1-wrap { max-width: 900px; margin: 24px auto 0; padding: 0 20px; display: grid; gap: 22px; }
+    .v1-group { display: grid; gap: 8px; }
+    .v1-group-head {
+      padding: 0 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .v1-group-title {
+      font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--text-muted); display: inline-flex; align-items: center; gap: 8px;
+    }
+    .v1-group-num {
+      font-family: ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 800;
+      padding: 2px 7px; border-radius: 6px; background: var(--jsti-blue-soft); color: var(--jsti-blue);
+    }
+    .v1-card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--hairline);
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .v1-card.is-hero {
+      border-top: 3px solid var(--jsti-blue);
+    }
+    
+  </style>
+</head>
+<body>
+
+  <header class="ap-topbar">
+    <a href="index.html" class="ap-brand">
+      <span class="jsti-mark">JSTI</span>
+      <span>智能建造 AI · 方案 01 · Inset Grouped 分组卡片流</span>
+    </a>
+    <nav class="ap-mod-seg" id="mod-nav" aria-label="五大应用模块">
+      <button type="button" class="ap-mod-btn active" data-mod="p1">安全交底</button>
+      <button type="button" class="ap-mod-btn" data-mod="p2">质量通病</button>
+      <button type="button" class="ap-mod-btn" data-mod="p3">视觉识别</button>
+      <button type="button" class="ap-mod-btn" data-mod="p4">规范图纸</button>
+      <button type="button" class="ap-mod-btn" data-mod="p5">方案审查</button>
+    </nav>
+    <div class="ap-top-right">
+      <span class="ap-model-pill"><span class="ap-dot"></span><span>字节模型 · Apple Settings 分组</span></span>
+    </div>
+  </header>
+
+<main class="v1-wrap" id="app-root"></main>
+  <script src="shared-data.js"></script>
+  <script src="shared-sections.js"></script>
+  <script>
+    (() => {
+      const kit = window.AppleProposalKit;
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('embed') === '1') document.documentElement.classList.add('is-embed');
+      const themeParam = qs.get('theme');
+      if (themeParam === 'dark') document.documentElement.classList.add('dark');
+      else if (themeParam === 'light') document.documentElement.classList.remove('dark');
+      else kit.initTheme(false);
+      kit.mountProposalDock('v01');
+      let currentMod = qs.get('mod') || 'p1';
+      if (!window.MODULE_DATA[currentMod]) currentMod = 'p1';
+      let currentBundle = null;
+
+      function switchMod(mod) {
+        if (!window.MODULE_DATA[mod]) return;
+        if (currentBundle) { currentBundle.destroy(); currentBundle = null; }
+        currentMod = mod;
+        document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+        const bundle = window.AppleSections.buildBlocks(mod);
+        currentBundle = bundle;
+        renderLayout(bundle);
+      }
+
+      document.querySelectorAll('#mod-nav .ap-mod-btn').forEach(b => {
+        b.addEventListener('click', () => switchMod(b.dataset.mod));
+      });
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'sync-mod' && msg.mod) switchMod(msg.mod);
+        if (msg.type === 'sync-theme') document.documentElement.classList.toggle('dark', Boolean(msg.dark));
+      });
+
+
+      function renderLayout(bundle) {
+        const root = document.getElementById('app-root');
+        const d = bundle.data;
+        root.innerHTML = `
+          <div class="ap-prompt-bar">
+            <div>
+              <div class="ap-eyebrow">${d.code}</div>
+              <div class="ap-prompt-q" style="margin-top:2px;">${kit.esc(d.question)}</div>
+            </div>
+            <span class="ap-badge pri">Inset Grouped</span>
+          </div>
+          ${bundle.sections.map((s, idx) => `
+            <section class="v1-group">
+              <div class="v1-group-head">
+                <span class="v1-group-title"><span class="v1-group-num">${s.num}</span><span>${kit.esc(s.label)}</span></span>
+                <span style="font-size:11.5px;color:var(--text-tertiary);">独立分组 ${idx + 1} / 4</span>
+              </div>
+              <div class="v1-card ${idx === 0 ? 'is-hero' : ''}">${s.html}</div>
+            </section>
+          `).join('')}
+        `;
+        bundle.hydrate(root);
+      }
+    
+
+      switchMod(currentMod);
+    })();
+  </script>
+</body>
+</html>

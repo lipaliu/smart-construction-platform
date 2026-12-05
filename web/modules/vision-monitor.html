@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 AI 视觉现场违规识别 · 苏交科智能建造平台</title>
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; }
+    .grid-main { display: grid; grid-template-columns: 7.2fr 4.8fr; gap: 20px; align-items: start; }
+    @media (max-width: 1020px) { .grid-main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 紧凑清爽页头（告别半屏大文件总览，点击右侧「关联源文件」即弹出清晰详情） -->
+    <section class="module-topbar m-reveal">
+      <div>
+        <div class="eyebrow">03 · SAFETY-6 · SITE VISION COMPLIANCE</div>
+        <h1 style="margin:4px 0 0;font-size:21px;font-weight:800;">AI 视觉现场违规识别与整改闭环</h1>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">支持工点监控流电子围栏模拟 + 上传现场照片实时调用 Apple Vision 检测人物与安全装备</div>
+      </div>
+      <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-view-std" class="btn btn-sm">查看 1508 安全防护规范</button>
+        <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
+      </div>
+    </section>
+
+    <div class="grid-main">
+      <div style="display:grid;gap:18px;">
+        <div class="card m-reveal" style="overflow:hidden;">
+          <div style="padding:13px 18px;border-bottom:1px solid var(--border-soft);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <select id="cam-sel" class="select" style="width:auto;font-weight:600;">
+              <option value="CAM-DT-04|丹徒枢纽 M匝道1号桥现浇临边">CAM-DT-04 · 丹徒枢纽 M 匝道 1 号桥临边</option>
+              <option value="CAM-GJW-02|龚家湾大桥 50t汽车吊作业区">CAM-GJW-02 · 龚家湾大桥 50t 吊装作业区</option>
+              <option value="CAM-SD-01|上党互通 C匝道顶升作业平台">CAM-SD-01 · 上党互通 C 匝道顶升平台</option>
+            </select>
+            <label style="font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--text-muted);">
+              置信度阈值 <input id="conf-rng" type="range" min="50" max="90" value="70" style="accent-color:var(--jsti-blue);" /> <span id="conf-v" style="font-family:monospace;color:var(--text-main);">0.70</span>
+            </label>
+          </div>
+          <canvas id="live-cv" width="760" height="330" style="width:100%;display:block;"></canvas>
+          <div style="padding:12px 18px;border-top:1px solid var(--border-soft);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;">
+            <div style="display:flex;gap:14px;font-weight:700;">
+              <span style="color:var(--success);">● SAFE 合规</span>
+              <span style="color:var(--warning);">● PARTIAL 缺反光衣</span>
+              <span style="color:var(--danger);">● UNSAFE 严重违章</span>
+            </div>
+            <button id="btn-sim" class="btn btn-primary btn-sm">模拟抓拍违规并入库</button>
+          </div>
+        </div>
+
+        <div class="card m-reveal" style="padding:20px;display:grid;gap:12px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div class="eyebrow">REAL PHOTO DETECTION</div>
+              <strong style="font-size:15.5px;">真实工地照片视觉检测（Apple Vision 原生引擎）</strong>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">上传包含施工人员的 JPG/PNG 照片，实时框选人体并分析安全帽与反光背心佩戴情况</div>
+            </div>
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              选择照片检测
+              <input id="img-upload" type="file" accept="image/*" style="display:none;" />
+            </label>
+          </div>
+          <div id="upload-status" style="font-size:13px;color:var(--text-muted);">尚未上传照片（检出疑似违章将自动生成右侧整改通知单）</div>
+          <div id="upload-preview-wrap" style="display:none;">
+            <canvas id="upload-cv" style="max-width:100%;border-radius:8px;border:1px solid var(--border-main);"></canvas>
+            <div id="upload-det-list" style="display:grid;gap:6px;margin-top:10px;font-size:13px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card m-reveal" style="padding:20px;display:grid;gap:14px;">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;">
+          <div class="subcard" style="padding:12px;"><div style="font-size:12px;color:var(--text-muted);">待处置</div><div id="st-pend" style="font-size:24px;font-weight:800;color:var(--danger);font-family:Roboto,monospace;">0</div></div>
+          <div class="subcard" style="padding:12px;"><div style="font-size:12px;color:var(--text-muted);">已派单</div><div id="st-fix" style="font-size:24px;font-weight:800;color:var(--success);font-family:Roboto,monospace;">0</div></div>
+          <div class="subcard" style="padding:12px;"><div style="font-size:12px;color:var(--text-muted);">误报入池</div><div id="st-fp" style="font-size:24px;font-weight:800;color:var(--text-muted);font-family:Roboto,monospace;">0</div></div>
+        </div>
+
+        <strong style="font-size:15px;">现场违规告警闭环流（SQLite 实时持久化）</strong>
+        <div id="alerts-list" style="display:grid;gap:10px;max-height:740px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/motion-kit.js"></script>
+  <script src="/assets/common.js"></script>
+  <script>
+    SB.mountHeader('p3');
+    MotionKit.revealStagger('.m-reveal', 45);
+    let alerts = [], conf = 0.70, tick = 0;
+
+    async function loadAlerts() {
+      const data = await SB.get('/api/vision/alerts');
+      alerts = data.alerts || [];
+      document.getElementById('st-pend').textContent = alerts.filter(a => a.status === 'pending').length;
+      document.getElementById('st-fix').textContent = alerts.filter(a => a.status === 'fixed').length;
+      document.getElementById('st-fp').textContent = alerts.filter(a => a.status === 'false_positive').length;
+
+      document.getElementById('alerts-list').innerHTML = alerts.map(a => {
+        const stBadge = a.status === 'pending' ? '<span class="badge badge-err">待安全员核实</span>'
+          : a.status === 'fixed' ? '<span class="badge badge-ok">已派单闭环</span>'
+          : '<span class="badge badge-pri">误报入 FiftyOne</span>';
+        return `
+          <div class="subcard" style="padding:13px 15px;display:grid;gap:6px;font-size:13.5px;border-left:3px solid ${a.status === 'pending' ? 'var(--danger)' : a.status === 'fixed' ? 'var(--success)' : 'var(--border-main)'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-family:monospace;font-size:12.5px;">${a.alert_code} · ${a.camera_id}</strong>
+              ${stBadge}
+            </div>
+            <div style="font-weight:700;">${a.rule_name}</div>
+            <div style="font-size:12px;color:var(--text-muted);font-family:monospace;">${a.site_name} | ${a.track_id} | Conf=${Number(a.confidence).toFixed(2)}</div>
+            ${a.image_url ? `<img src="${a.image_url}" style="max-height:100px;border-radius:6px;border:1px solid var(--border-main);object-fit:cover;" />` : ''}
+            ${a.handler_note ? `<div style="font-size:12px;color:var(--success);">处置：${a.handler_note}</div>` : ''}
+            ${a.status === 'pending' ? `
+              <div style="display:flex;gap:8px;padding-top:4px;">
+                <button class="btn btn-primary btn-sm" onclick="handleAlert(${a.id}, 'fixed')">确认派单整改</button>
+                <button class="btn btn-sm" onclick="handleAlert(${a.id}, 'false_positive')">误报入样本池</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleAlert(id, status) {
+      const note = status === 'fixed' ? '已派发整改单至班组长，限期2小时复拍销项' : '人工复核为误报，已自动回流 FiftyOne 困难样本池';
+      await SB.post('/api/vision/alert/update', { id, status, handler_note: note });
+      loadAlerts();
+    }
+
+    document.getElementById('btn-sim').addEventListener('click', async () => {
+      const [camId, site] = document.getElementById('cam-sel').value.split('|');
+      await SB.post('/api/vision/alert/simulate', { camera_id: camId, site_name: site, rule_name: '高处临边未系挂安全带并靠近无护栏边缘' });
+      loadAlerts();
+    });
+    document.getElementById('conf-rng').addEventListener('input', e => { conf = +e.target.value / 100; document.getElementById('conf-v').textContent = conf.toFixed(2); });
+    document.getElementById('btn-view-std').addEventListener('click', async () => {
+      const d = await SB.get('/api/documents?q=JTT%201508-2024&status=active&limit=1');
+      if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 1);
+    });
+
+    document.getElementById('img-upload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const st = document.getElementById('upload-status');
+      st.innerHTML = '<strong style="color:var(--jsti-blue);">正在调用 Apple Vision 原生引擎分析人员与安全装备…</strong>';
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const res = await SB.post('/api/vision/analyze', { image_base64: reader.result, site_name: '现场实拍上传检测' });
+        if (!res.ok) { st.textContent = '检测失败：' + (res.error || '未知错误'); return; }
+        st.innerHTML = `<strong style="color:var(--success);">检测完成：共识别 ${res.count} 名人员${res.alert_created ? `，已生成告警单 ${res.alert_created}` : '，未见明显违章'}</strong>`;
+        document.getElementById('upload-preview-wrap').style.display = 'block';
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.getElementById('upload-cv');
+          const ratio = Math.min(1, 700 / img.width);
+          cv.width = Math.round(img.width * ratio);
+          cv.height = Math.round(img.height * ratio);
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          (res.detections || []).forEach(d => {
+            const col = d.state === 'SAFE' ? '#15803D' : (d.state === 'PARTIAL' ? '#B45309' : '#B91C1C');
+            const noH = d.state !== 'SAFE' && d.helmet && d.vest && d.harness_checked && d.harness === false;
+            const tag = d.state === 'SAFE' ? '合规' : (noH ? '未系安全带' : (d.state === 'PARTIAL' ? '防护缺失' : '高危违章'));
+            const x = d.x * cv.width, y = d.y * cv.height, w = d.w * cv.width, h = d.h * cv.height;
+            ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, w, h);
+            const labelTxt = `#${d.id} ${tag} (${d.confidence})`;
+            ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
+            const tw = Math.max(122, ctx.measureText(labelTxt).width + 14);
+            const lx = Math.max(0, Math.min(cv.width - tw, x));
+            ctx.fillStyle = col; ctx.fillRect(lx, Math.max(0, y - 22), tw, 22);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(labelTxt, lx + 6, Math.max(15, y - 6));
+          });
+        };
+        img.src = reader.result;
+        document.getElementById('upload-det-list').innerHTML = (res.detections || []).map(d => `
+          <div class="subcard" style="padding:8px 12px;display:flex;justify-content:space-between;">
+            <span><strong>Person #${d.id}</strong> · ${d.label}</span>
+            <span class="badge ${d.state === 'SAFE' ? 'badge-ok' : d.state === 'PARTIAL' ? 'badge-warn' : 'badge-err'}">${d.state} · ${d.confidence}</span>
+          </div>
+        `).join('') || '<div style="color:var(--text-muted);">未检出完整人体目标</div>';
+        loadAlerts();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function drawLive() {
+      const cv = document.getElementById('live-cv');
+      const ctx = cv.getContext('2d'), c = SB.getColors(), w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = c.bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = c.border; ctx.lineWidth = 1.5; ctx.strokeRect(22, 36, 716, 256);
+      ctx.fillStyle = 'rgba(180, 50, 50, 0.11)';
+      ctx.beginPath(); ctx.moveTo(510, 52); ctx.lineTo(724, 52); ctx.lineTo(724, 280); ctx.lineTo(548, 280); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c.danger; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = c.danger; ctx.font = '700 12px monospace'; ctx.fillText('ROI ZONE · 临边/吊装禁入电子围栏', 475, 46);
+
+      const tgs = [
+        { id: '#02', x: 108 + Math.sin(tick * 0.04) * 35, y: 152, st: 'SAFE', cf: 0.94, lb: 'SAFE 0.94 合规' },
+        { id: '#09', x: 298 + Math.cos(tick * 0.03) * 30, y: 185, st: 'PARTIAL', cf: 0.76, lb: 'PARTIAL 0.76 缺反光衣' },
+        { id: '#14', x: 562 + Math.sin(tick * 0.05) * 26, y: 145, st: 'UNSAFE', cf: 0.91, lb: 'UNSAFE 0.91 未戴帽+越界' }
+      ];
+      tgs.forEach(t => {
+        if (t.cf < conf) return;
+        const col = t.st === 'SAFE' ? c.success : (t.st === 'PARTIAL' ? c.warning : c.danger);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(t.x + 22, t.y + 14, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(t.x + 15, t.y + 23, 14, 30);
+        ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.strokeRect(t.x, t.y, 44, 66);
+        ctx.fillStyle = col; ctx.fillRect(t.x, t.y - 20, 186, 20);
+        ctx.fillStyle = '#fff'; ctx.font = '700 11.5px monospace'; ctx.fillText(`${t.id} ${t.lb}`, t.x + 6, t.y - 6);
+      });
+      ctx.fillStyle = c.muted; ctx.font = '600 12px monospace';
+      ctx.fillText('JSTI EDGE VISION · PP-YOLOE+ | ByteTrack 120s Dedup', 24, 314);
+      tick++;
+      requestAnimationFrame(drawLive);
+    }
+
+    loadAlerts();
+    drawLive();
+
+    // 接入「测试样本库」一键灌入工地高清测试图并运行原生 Apple Vision 检测
+    window.SB_RUN_SAMPLE = async (sample) => {
+      if (!sample.image_url) {
+        let sim = {};
+        try { sim = JSON.parse(sample.input_payload || '{}'); } catch (_) { sim = { rule_name: sample.input_payload }; }
+        const r = await SB.post('/api/vision/alert/simulate', {
+          camera_id: sim.camera_id || 'CAM-DT-04',
+          site_name: sim.site_name || sample.title,
+          rule_name: sim.rule_name || sim.scene_note || '电子围栏越界违规演练'
+        });
+        await loadAlerts();
+        return `已触发电子围栏越界告警单 ${r.alert_code || ''} 并实时写入右侧闭环台账`;
+      }
+      const st = document.getElementById('upload-status');
+      st.innerHTML = `<strong style="color:var(--jsti-blue);">正在对测试样本「${sample.title}」运行 Apple Vision 原生视觉检测…</strong>`;
+      const res = await SB.post('/api/vision/analyze-sample', { image_url: sample.image_url, site_name: sample.title });
+      if (!res.ok) {
+        st.textContent = '检测失败：' + (res.error || '未知错误');
+        return '检测失败：' + (res.error || '');
+      }
+      st.innerHTML = `<strong style="color:var(--success);">样本实测完成（${res.engine}）：共识别 ${res.count} 名人员${res.alert_created ? `，已自动生成告警单 ${res.alert_created}` : '，未见明显违章'}</strong>`;
+      document.getElementById('upload-preview-wrap').style.display = 'block';
+      document.getElementById('upload-preview-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.getElementById('upload-cv');
+        const ratio = Math.min(1, 700 / img.width);
+        cv.width = Math.round(img.width * ratio);
+        cv.height = Math.round(img.height * ratio);
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        (res.detections || []).forEach(d => {
+          const col = d.state === 'SAFE' ? '#15803D' : (d.state === 'PARTIAL' ? '#B45309' : '#B91C1C');
+          const noH = d.state !== 'SAFE' && d.helmet && d.vest && d.harness_checked && d.harness === false;
+          const tag = d.state === 'SAFE' ? '合规' : (noH ? '未系安全带' : (d.state === 'PARTIAL' ? '防护缺失' : '高危违章'));
+          const x = d.x * cv.width, y = d.y * cv.height, w = d.w * cv.width, h = d.h * cv.height;
+          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
+          const labelTxt = `#${d.id} ${tag} (${d.confidence})`;
+          ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
+          const tw = Math.max(122, ctx.measureText(labelTxt).width + 14);
+          const lx = Math.max(0, Math.min(cv.width - tw, x));
+          ctx.fillStyle = col; ctx.fillRect(lx, Math.max(0, y - 22), tw, 22);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(labelTxt, lx + 6, Math.max(15, y - 6));
+        });
+      };
+      img.src = sample.image_url;
+
+      document.getElementById('upload-det-list').innerHTML = (res.detections || []).map(d => `
+        <div class="subcard" style="padding:8px 12px;display:flex;justify-content:space-between;">
+          <span><strong>Person #${d.id}</strong> · ${d.label}</span>
+          <span class="badge ${d.state === 'SAFE' ? 'badge-ok' : d.state === 'PARTIAL' ? 'badge-warn' : 'badge-err'}">${d.state} · ${d.confidence}</span>
+        </div>
+      `).join('') || '<div style="color:var(--text-muted);">未检出人体目标</div>';
+
+      await loadAlerts();
+      const summary = (res.detections || []).map(d => `#${d.id}:${d.state}`).join(', ');
+      return `检出 ${res.count} 人 [${summary || '0'}]${res.alert_created ? '，生成告警 ' + res.alert_created : ''}`;
+    };
+  </script>
+</body>
+</html>
