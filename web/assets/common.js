@@ -326,6 +326,7 @@ window.SB = {
         </nav>
 
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <a href="/pitch.html" class="btn btn-sm btn-gold" title="打开苏交科智能建造AI总体提报方案与实测总站">提报演示总站</a>
           <a href="/" class="btn btn-sm btn-primary" title="切换回前台对话式 AI 智能体界面">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span>AI 对话前台</span>
