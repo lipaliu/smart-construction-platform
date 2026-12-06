@@ -8,6 +8,7 @@ import datetime
 import json
 import mimetypes
 import os
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -50,8 +51,14 @@ def now_str():
 
 class SmartBuildHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        sys.stdout.write("[%s] %s\n" % (now_str(), fmt % args))
-        sys.stdout.flush()
+        try:
+            sys.stdout.write("[%s] %s\n" % (now_str(), fmt % args))
+            sys.stdout.flush()
+        except (BrokenPipeError, OSError):
+            pass
+
+    def do_HEAD(self):
+        return self.do_GET()
 
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -753,13 +760,19 @@ class SmartBuildHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    if hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", "8899"))
-    server = ThreadingHTTPServer(("127.0.0.1", port), SmartBuildHandler)
-    print(f"🚀 智能建造 AI 五大应用本地平台已启动: http://127.0.0.1:{port}")
-    print(f"   数据库: {DB_PATH}")
-    print(f"   资料库: {SOURCE_ROOT}")
-    print(f"   前端目录: {WEB_DIR}")
-    sys.stdout.flush()
+    ThreadingHTTPServer.allow_reuse_address = True
+    server = ThreadingHTTPServer(("0.0.0.0", port), SmartBuildHandler)
+    try:
+        print(f"🚀 智能建造 AI 五大应用本地平台已启动: http://127.0.0.1:{port}")
+        print(f"   数据库: {DB_PATH}")
+        print(f"   资料库: {SOURCE_ROOT}")
+        print(f"   前端目录: {WEB_DIR}")
+        sys.stdout.flush()
+    except (BrokenPipeError, OSError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
