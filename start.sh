@@ -1,12 +1,12 @@
 #!/bin/bash
 set -e
-ROOT="/Users/wy/Desktop/智能建造/smart-construction-platform"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 if [ ! -x "$ROOT/tools/bin/pdf_engine" ]; then
   echo ">>> 编译 macOS 原生 PDFKit + Vision 引擎..."
   mkdir -p "$ROOT/tools/bin"
   swiftc -O "$ROOT/tools/pdf_engine.swift" -o "$ROOT/tools/bin/pdf_engine" \
-    -framework PDFKit -framework AppKit -framework Vision -framework CoreGraphics
+    -framework PDFKit -framework AppKit -framework Vision -framework CoreGraphics -framework WebKit
 fi
 
 if [ ! -f "$ROOT/data/smart_construction.db" ]; then

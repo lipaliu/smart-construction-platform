@@ -10,6 +10,11 @@
   if (localStorage.getItem('sb_theme') === 'dark') {
     document.documentElement.classList.add('dark');
   }
+  if (!document.querySelector('script[src*="doc-studio.js"]')) {
+    const sc = document.createElement('script');
+    sc.src = '/assets/doc-studio.js';
+    document.head.appendChild(sc);
+  }
 })();
 
 // 1.5px 极细建筑线框 SVG 图标集（呼应苏交科 2026 画册视觉基因）
@@ -304,10 +309,14 @@ window.SB = {
     header.innerHTML = `
       <div class="jsti-header-inner">
         <a href="/workbench.html" class="jsti-brand">
-          <span class="jsti-logo-mark">JSTI</span>
+          <span class="jsti-logo-mark">
+            <img class="jsti-logo-img logo-light" src="/assets/brand/jsti-logo-transparent.png" alt="JSTI 苏交科" />
+            <img class="jsti-logo-img logo-dark" src="/assets/brand/jsti-logo-darkmode.png" alt="JSTI 苏交科" />
+          </span>
+          <span class="jsti-brand-div"></span>
           <div style="display:flex;flex-direction:column;line-height:1.15;">
-            <span style="font-weight:800;font-size:15px;letter-spacing:0.02em;">苏交科 · 智能建造后台工作台</span>
-            <span style="font-size:10.5px;color:var(--text-muted);letter-spacing:0.08em;font-family:Roboto,sans-serif;">G4011 WORKBENCH · BACKEND MODE</span>
+            <span style="font-weight:800;font-size:15px;letter-spacing:0.02em;">苏交科 · 智能建造工作台</span>
+            <span style="font-size:10.5px;color:var(--jsti-gold);font-weight:700;letter-spacing:0.1em;font-family:Roboto,sans-serif;">STOCK 300284 · G4011 WORKBENCH</span>
           </div>
         </a>
 

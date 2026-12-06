@@ -14,7 +14,10 @@ import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+)
 DB_PATH = os.path.join(PLATFORM_ROOT, "data", "smart_construction.db")
 WEB_DIR = os.path.join(PLATFORM_ROOT, "web")
 CACHE_DIR = os.path.join(PLATFORM_ROOT, "data", "page_cache")
@@ -25,12 +28,14 @@ DOCS_DIR = os.path.join(PLATFORM_ROOT, "docs")
 PDF_ENGINE = os.path.join(PLATFORM_ROOT, "tools", "bin", "pdf_engine")
 
 sys.path.insert(0, os.path.join(PLATFORM_ROOT, "server"))
-from engines.rag_engine import search_knowledge_base, render_pdf_page, ocr_compare_pdf_page
+from engines.rag_engine import SOURCE_ROOT, search_knowledge_base, render_pdf_page, ocr_compare_pdf_page
 from engines.audit_engine import evaluate_interchange_geometry, scan_construction_plan
 from engines.conflict_engine import check_drawing_norm_conflicts
 from engines.llm_client import get_public_config, save_config, test_connection, probe_ollama
 from engines.agent_router import run_agent_task
 from engines.video_library import build_video_library
+from engines.vision_vlm import run_smart_vision_ppe
+from engines.file_ingest import ingest_uploaded_file
 
 
 def get_db():
@@ -515,10 +520,70 @@ class SmartBuildHandler(BaseHTTPRequestHandler):
                 conn.commit()
                 return self.send_json({"ok": True, "id": cur.lastrowid, "alert_code": code})
 
+            elif path == "/api/upload/ingest":
+                fname = body.get("file_name", "uploaded_file")
+                fb64 = body.get("file_base64", "")
+                if not fb64:
+                    return self.send_json({"error": "Missing file_base64"}, 400)
+                return self.send_json(ingest_uploaded_file(fname, fb64))
+
+            elif path == "/api/export/pdf":
+                import re as _re
+                raw_html = body.get("html", "")
+                if not raw_html:
+                    return self.send_json({"error": "Missing html"}, 400)
+
+                def _inline_local_src(m):
+                    rel = urllib.parse.unquote(m.group(1))
+                    local_p = None
+                    if rel.startswith("/assets/"):
+                        local_p = os.path.join(WEB_DIR, rel.lstrip("/"))
+                    elif rel.startswith("/cache/"):
+                        local_p = os.path.join(CACHE_DIR, rel[len("/cache/"):])
+                    elif rel.startswith("/uploads/"):
+                        local_p = os.path.join(UPLOAD_DIR, rel[len("/uploads/"):])
+                    elif rel.startswith("/test-samples/"):
+                        local_p = os.path.join(SAMPLES_DIR, rel[len("/test-samples/"):])
+                    if local_p and os.path.isfile(local_p):
+                        mime = mimetypes.guess_type(local_p)[0] or "image/png"
+                        with open(local_p, "rb") as lf:
+                            b64s = base64.b64encode(lf.read()).decode("ascii")
+                        return f'src="data:{mime};base64,{b64s}"'
+                    return m.group(0)
+
+                self_contained_html = _re.sub(r'src="(/(?:assets|cache|uploads|test-samples)/[^"]+)"', _inline_local_src, raw_html)
+                os.makedirs(UPLOAD_DIR, exist_ok=True)
+                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:19]
+                tmp_html = os.path.join(UPLOAD_DIR, f"exp_{stamp}.html")
+                out_pdf_name = f"JSTI_Report_{stamp}.pdf"
+                out_pdf = os.path.join(UPLOAD_DIR, out_pdf_name)
+                with open(tmp_html, "wb") as hf:
+                    hf.write(self_contained_html.encode("utf-8"))
+                try:
+                    res = subprocess.run([PDF_ENGINE, "html-to-pdf", tmp_html, out_pdf], capture_output=True, text=True, timeout=30)
+                finally:
+                    if os.path.exists(tmp_html):
+                        try:
+                            os.remove(tmp_html)
+                        except Exception:
+                            pass
+                if res.returncode != 0 or not os.path.isfile(out_pdf):
+                    return self.send_json({"error": "PDF generation failed", "detail": res.stderr or res.stdout}, 500)
+                meta = json.loads(res.stdout) if res.stdout.strip().startswith("{") else {"page_count": 1}
+                with open(out_pdf, "rb") as pf:
+                    pdf_b64 = base64.b64encode(pf.read()).decode("ascii")
+                return self.send_json({
+                    "ok": True,
+                    "pdf_url": f"/uploads/{out_pdf_name}",
+                    "pdf_base64": pdf_b64,
+                    "page_count": meta.get("page_count", 1),
+                })
+
             elif path == "/api/vision/analyze":
-                # 接收前端上传的真实工地照片(base64)，调用 Apple Vision 多通道人体/人脸 + PPE/安全带检测
+                # 接收前端上传的真实工地照片(base64)，支持 ⚡智能切换 / 🎯视觉大模型精标 / 🚀边缘小模型
                 b64 = body.get("image_base64", "")
                 site_name = body.get("site_name", "现场实拍上传工点")
+                vision_mode = body.get("vision_mode", "auto")
                 if "," in b64:
                     b64 = b64.split(",", 1)[1]
                 raw = base64.b64decode(b64)
@@ -528,12 +593,18 @@ class SmartBuildHandler(BaseHTTPRequestHandler):
                 with open(fpath, "wb") as f:
                     f.write(raw)
 
-                chk_h = any(k in site_name for k in ("高处", "高空", "临边", "盘扣", "支架", "安全带", "架子", "桥边"))
-                cmd = [PDF_ENGINE, "detect-ppe", fpath] + (["--harness"] if chk_h else [])
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-                if res.returncode != 0:
-                    return self.send_json({"error": "Vision detect failed", "detail": res.stderr}, 500)
-                det_res = json.loads(res.stdout)
+                chk_h = bool(body.get("check_harness")) or any(
+                    k in site_name for k in ("高处", "高空", "临边", "盘扣", "支架", "安全带", "架子", "桥边")
+                )
+                det_res = run_smart_vision_ppe(
+                    fpath,
+                    check_harness=chk_h,
+                    vision_mode=vision_mode,
+                    is_builtin_sample=False,
+                    scene_hint=site_name,
+                )
+                if not det_res.get("ok"):
+                    return self.send_json({"error": "Vision detect failed", "detail": det_res.get("detail", "")}, 500)
                 det_res["image_url"] = f"/uploads/{fname}"
 
                 # 如果检出 UNSAFE 或 PARTIAL，自动写入告警闭环表
@@ -617,18 +688,24 @@ class SmartBuildHandler(BaseHTTPRequestHandler):
             elif path == "/api/vision/analyze-sample":
                 img_url = (body.get("image_url") or "").strip()
                 site_name = (body.get("site_name") or "测试样本库一键检测").strip()
+                vision_mode = (body.get("vision_mode") or "auto").strip()
                 if not img_url.startswith("/test-samples/"):
                     return self.send_json({"error": "Invalid sample image_url"}, 400)
                 fname = os.path.basename(img_url)
                 fpath = os.path.join(SAMPLES_DIR, fname)
                 if not os.path.isfile(fpath):
                     return self.send_json({"error": "Sample image not found"}, 404)
+                is_builtin = not fname.startswith("custom_")
                 chk_h = any(k in f"{fname} {site_name}".lower() for k in ("no_harness", "scaffold", "ppe_violation", "高处", "高空", "临边", "盘扣", "支架", "安全带", "架子", "桥边"))
-                cmd = [PDF_ENGINE, "detect-ppe", fpath] + (["--harness"] if chk_h else [])
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-                if res.returncode != 0:
-                    return self.send_json({"error": "Vision detect failed", "detail": res.stderr}, 500)
-                det_res = json.loads(res.stdout)
+                det_res = run_smart_vision_ppe(
+                    fpath,
+                    check_harness=chk_h,
+                    vision_mode=vision_mode,
+                    is_builtin_sample=is_builtin,
+                    scene_hint=site_name,
+                )
+                if not det_res.get("ok"):
+                    return self.send_json({"error": "Vision detect failed", "detail": det_res.get("detail", "")}, 500)
                 det_res["image_url"] = img_url
                 unsafe_list = [d for d in det_res.get("detections", []) if d["state"] in ("UNSAFE", "PARTIAL")]
                 if unsafe_list:
@@ -676,10 +753,11 @@ class SmartBuildHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(os.environ.get("PORT", "8899"))
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", "8899"))
     server = ThreadingHTTPServer(("127.0.0.1", port), SmartBuildHandler)
     print(f"🚀 智能建造 AI 五大应用本地平台已启动: http://127.0.0.1:{port}")
     print(f"   数据库: {DB_PATH}")
+    print(f"   资料库: {SOURCE_ROOT}")
     print(f"   前端目录: {WEB_DIR}")
     sys.stdout.flush()
     try:

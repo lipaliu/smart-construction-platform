@@ -24,6 +24,7 @@
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">以确定性工程规则引擎替代人工逐表翻查，自动输出红绿灯结论与总工签认台账</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-export-audit-pdf" class="btn btn-primary btn-sm">编辑并导出审图报告 PDF ↓</button>
         <button id="btn-open-d21" class="btn btn-sm">查看 D21 规范原件</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
@@ -118,7 +119,13 @@
     <!-- 面板 3：专项施工方案废止规范与强条自动扫雷 -->
     <section id="panel-t3" style="display:none;" class="split-2">
       <div class="card" style="padding:20px;display:grid;gap:12px;">
-        <strong style="font-size:15.5px;">粘贴或输入待审专项施工方案文本</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:15.5px;">粘贴或上传待审专项施工方案（PDF / Word）</strong>
+          <label class="btn btn-sm btn-gold" style="cursor:pointer;">
+            上传方案 PDF/Word 扫雷
+            <input id="da-upload" type="file" accept=".pdf,.docx,.txt,.md,image/*" style="display:none;" />
+          </label>
+        </div>
         <input id="plan-name" class="input" value="G4011 丹徒枢纽 E 匝道桥盘扣支架专项方案（初稿）" />
         <textarea id="plan-text" class="textarea" rows="9">1. 编制依据：
 本专项方案依据《公路桥涵施工技术规范》(JTG/T F50-2011)、《公路路基施工技术规范》(JTG F10-2006)及《公路工程施工安全技术规程》(JTJ 076-1995)编制。
@@ -271,6 +278,41 @@
     document.getElementById('btn-open-d21').addEventListener('click', async () => {
       const d = await SB.get('/api/documents?q=JTGT%20D21-2014&status=active&limit=1');
       if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 1);
+    });
+
+    let lastAuditRows = [];
+    const _origLoadAudit = loadAuditItems;
+    loadAuditItems = async function () {
+      await _origLoadAudit();
+      const ckey = document.getElementById('case-sel').value;
+      const d = await SB.get(`/api/audit/items?case=${encodeURIComponent(ckey)}`);
+      lastAuditRows = d.items || [];
+    };
+
+    document.getElementById('da-upload').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        const ing = await SB.post('/api/upload/ingest', { file_name: f.name, file_base64: rd.result });
+        document.getElementById('plan-name').value = f.name;
+        if (ing && ing.extracted_text) document.getElementById('plan-text').value = ing.extracted_text;
+        await runScan();
+      };
+      rd.readAsDataURL(f);
+    });
+
+    document.getElementById('btn-export-audit-pdf').addEventListener('click', () => {
+      if (!SB.openDocStudio) return;
+      const title = document.getElementById('case-title').textContent || 'G4011 合规审查报告';
+      const rows = (lastAuditRows || []).map(r => `| ${r.check_point} | ${r.location} | ${r.ai_result} | ${r.reason} | ${r.reviewer_status === 'approved' ? '总工已采纳' : '待复核'} |`).join('\n');
+      const md = `## 审查结论与逐项核验清单\n\n| 审查要点 | 出处定位 | 判定 | 实测值与规范比对 | 总工复核 |\n|---|---|---|---|---|\n${rows}\n`;
+      SB.openDocStudio({
+        moduleLabel: '05 图纸与方案合规审查',
+        title: `G4011 ${title}`,
+        markdown: md,
+        images: []
+      });
     });
 
     loadAuditItems();

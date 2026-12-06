@@ -24,7 +24,11 @@
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">覆盖桥梁箱梁、支座、改扩建路基拼接与软基水泥搅拌桩，输出可直接执行的现场必查清单</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button class="btn btn-sm" onclick="window.print()">打印班前预防卡</button>
+        <label class="btn btn-sm" style="cursor:pointer;">
+          上传病害照/文档匹配
+          <input id="qd-upload" type="file" accept="image/*,.pdf,.docx,.txt" style="display:none;" />
+        </label>
+        <button id="btn-export-qd-pdf" class="btn btn-primary btn-sm">编辑并导出预防卡 PDF ↓</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
     </section>
@@ -204,6 +208,44 @@
       document.getElementById('add-title').value = '';
       document.getElementById('add-prev').value = '';
       loadDefects();
+    });
+
+    let uploadedDefectImg = '';
+    document.getElementById('qd-upload').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        const ing = await SB.post('/api/upload/ingest', { file_name: f.name, file_base64: rd.result });
+        uploadedDefectImg = (ing && ing.preview_image_url) || (f.type.startsWith('image/') ? rd.result : '');
+        const txt = `${f.name} ${(ing && ing.extracted_text) || ''}`;
+        for (const kw of ['蜂窝', '裂缝', '拼接', '支座', '搅拌桩', '压浆']) {
+          if (txt.includes(kw)) { curQ = kw; document.getElementById('q-in').value = kw; break; }
+        }
+        await loadDefects();
+        if (uploadedDefectImg) {
+          const box = document.getElementById('detail-card');
+          box.insertAdjacentHTML('afterbegin', `<div class="subcard" style="padding:12px;border-left:3px solid var(--jsti-blue);display:grid;gap:8px;"><strong style="font-size:13px;color:var(--jsti-blue);">✓ 已接入现场上传实拍/文档《${f.name}》（实提 ${(ing && ing.char_count) || 0} 字）</strong><img src="${uploadedDefectImg}" style="max-height:210px;border-radius:8px;object-fit:cover;border:1px solid var(--border-main);" /></div>`);
+        }
+      };
+      rd.readAsDataURL(f);
+    });
+    document.getElementById('btn-export-qd-pdf').addEventListener('click', () => {
+      const cur = defects.find(d => d.id === selectedId) || defects[0];
+      if (!cur || !SB.openDocStudio) return;
+      const checkedSet = new Set(Array.from(document.querySelectorAll('.chk-item:checked')).map(x => x.value));
+      const md = `## 一、同类项目历史警示案例\n\n> ${cur.history_case}\n\n## 二、核心致病成因分析\n\n` +
+        cur.causes.map(c => `- ${c}`).join('\n') +
+        `\n\n## 三、班前直用预防控制措施（依据：${cur.std_ref}）\n\n` +
+        cur.preventions.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+        `\n\n## 四、现场必查核验表\n\n| 序号 | 现场检查控制要点 | 核查状态 |\n|---|---|---|\n` +
+        cur.checklist.map((ck, i) => `| 0${i + 1} | ${ck} | ${checkedSet.has(ck) ? '**✓ 已核查合格**' : '待班前确认'} |`).join('\n');
+      SB.openDocStudio({
+        moduleLabel: '02 质量通病预防',
+        title: `G4011 质量通病班前预防交底卡 · ${cur.title}`,
+        markdown: md,
+        images: uploadedDefectImg ? [{ src: uploadedDefectImg, label: '现场上传病害/构件留证图', checked: true }] : []
+      });
     });
 
     loadDefects();

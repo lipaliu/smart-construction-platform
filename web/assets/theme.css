@@ -20,13 +20,14 @@
   --border-main: rgba(23, 22, 22, 0.11);
   --border-soft: rgba(23, 22, 22, 0.06);
 
-  /* JSTI 核心品牌色 */
-  --jsti-blue: #004FA2;
-  --jsti-navy: #1C3B82;
-  --jsti-cyan: #118CCF;
-  --jsti-gold: #A68356;
-  --jsti-gold-soft: rgba(166, 131, 86, 0.12);
-  --jsti-blue-soft: rgba(0, 79, 162, 0.08);
+  /* JSTI 2026 官方实测核心品牌色（PPT 母版 + 2026 宣传画册取色校核） */
+  --jsti-blue: #004EA2;
+  --jsti-navy: #1F3E85;
+  --jsti-cyan: #108CCF;
+  --jsti-gold: #AC825C;
+  --jsti-stone: #EAE9E6;
+  --jsti-gold-soft: rgba(172, 130, 92, 0.13);
+  --jsti-blue-soft: rgba(0, 78, 162, 0.08);
 
   --primary: var(--jsti-blue);
   --primary-hover: var(--jsti-navy);
@@ -161,24 +162,37 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 10px;
-  background: var(--jsti-navy);
-  color: #FFFFFF;
-  font-family: "Roboto", sans-serif;
-  font-weight: 900;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  border-radius: 3px;
+  padding: 0;
+  background: transparent;
   position: relative;
+  flex-shrink: 0;
 }
 .jsti-logo-mark::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 8px;
-  height: 2.5px;
-  background: var(--jsti-gold);
+  display: none;
+}
+.jsti-logo-img {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+.jsti-logo-img.logo-dark {
+  display: none;
+}
+html.dark .jsti-logo-img.logo-light {
+  display: none;
+}
+html.dark .jsti-logo-img.logo-dark {
+  display: block;
+}
+.jsti-brand-div {
+  display: inline-block;
+  width: 1.5px;
+  height: 18px;
+  background: linear-gradient(180deg, var(--jsti-cyan) 0%, var(--jsti-gold) 100%);
+  transform: rotate(18deg);
+  margin: 0 4px;
+  flex-shrink: 0;
 }
 
 /* Shared-Layout 导航条（Motion 经典弹簧滑块） */

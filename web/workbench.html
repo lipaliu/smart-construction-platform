@@ -7,26 +7,24 @@
   <link rel="stylesheet" href="/assets/theme.css" />
   <style>
     .container { max-width: 1380px; margin: 0 auto; padding: 28px 24px 56px; }
-    /* 画册封面深海蓝放射线英雄区（呼应苏交科 2026 画册封面视觉基因） */
+    /* 画册封面深海蓝 + 集团 PPT 互通立交平行流线英雄区 */
     .jsti-hero {
       position: relative;
-      background: linear-gradient(128deg, #132A5E 0%, #1C3B82 52%, #004FA2 100%);
+      background: linear-gradient(125deg, #142B63 0%, #1F3E85 50%, #004EA2 100%);
       color: #FFFFFF;
       border-radius: 16px;
       padding: 36px 40px;
       margin-bottom: 28px;
       overflow: hidden;
-      box-shadow: 0 14px 36px rgba(19, 42, 94, 0.18);
+      box-shadow: 0 16px 40px rgba(20, 43, 99, 0.22);
     }
     .jsti-hero::before {
       content: "";
       position: absolute;
-      right: -120px;
-      top: -120px;
-      width: 520px;
-      height: 520px;
-      background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0.05) 0deg 1deg, transparent 1deg 6deg);
-      border-radius: 50%;
+      inset: 0;
+      background: url('/assets/brand/jsti-interchange-hero.jpg') right center / cover no-repeat;
+      opacity: 0.42;
+      mix-blend-mode: screen;
       pointer-events: none;
     }
     .jsti-hero::after {
@@ -34,9 +32,9 @@
       position: absolute;
       left: 0;
       bottom: 0;
-      width: 180px;
-      height: 3px;
-      background: #D4B483;
+      width: 220px;
+      height: 4px;
+      background: #AC825C;
     }
     .hero-grid {
       position: relative;
@@ -113,20 +111,22 @@
     <section class="jsti-hero m-reveal">
       <div class="hero-grid">
         <div>
-          <div style="font-family:Roboto,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:0.16em;color:#D4B483;margin-bottom:10px;display:flex;align-items:center;gap:10px;">
-            <span>JSTI GROUP · 300284</span>
-            <span style="width:24px;height:1px;background:#D4B483;display:inline-block;"></span>
-            <span>INTELLIGENT CONSTRUCTION</span>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+            <img src="/assets/brand/jsti-logo-white.png" alt="JSTI 苏交科" style="height:26px;width:auto;" />
+            <span style="width:1.5px;height:16px;background:#108CCF;transform:rotate(18deg);display:inline-block;"></span>
+            <span style="font-family:Roboto,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:0.16em;color:#E2BA96;">
+              — 苏交科集团 · STOCK 300284 · INTELLIGENT CONSTRUCTION —
+            </span>
           </div>
           <h1 style="margin:0 0 12px;font-size:30px;font-weight:800;letter-spacing:0.01em;line-height:1.25;">
             智能建造 AI 核心应用工作台
           </h1>
-          <p style="margin:0;font-size:14.5px;color:rgba(255,255,255,0.82);max-width:600px;line-height:1.7;">
+          <p style="margin:0;font-size:14.5px;color:rgba(255,255,255,0.85);max-width:600px;line-height:1.7;">
             依托 <strong style="color:#FFFFFF;">G4011 扬溧高速镇江南互通至丹徒枢纽段改扩建工程</strong> 7.9 GB 真实设计成果与全量现行规范底座，面向安全交底、质量通病预控、视觉巡检、规范图纸智搜与图纸变更冲突核查五大核心场景构建一站式工程智能体平台。
           </p>
           <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;">
-            <a href="/" class="btn" style="background:#D4B483;color:#111B33;border-color:#D4B483;font-weight:800;">切换至 AI 对话前台 →</a>
-            <a href="/modules/rag-assistant.html" class="btn" style="background:#FFFFFF;color:#1C3B82;border-color:#FFFFFF;">进入规范图纸智搜</a>
+            <a href="/" class="btn" style="background:#AC825C;color:#FFFFFF;border-color:#AC825C;font-weight:800;">切换至 AI 对话前台 →</a>
+            <a href="/modules/rag-assistant.html" class="btn" style="background:#FFFFFF;color:#1F3E85;border-color:#FFFFFF;">进入规范图纸智搜</a>
             <button onclick="SB.openTechDocModal()" class="btn" style="background:rgba(255,255,255,0.1);color:#FFFFFF;border-color:rgba(255,255,255,0.28);">查阅技术架构文档</button>
           </div>
         </div>
@@ -163,6 +163,54 @@
 
     <!-- 五大独立模块入口卡片 -->
     <section class="modules-grid" id="modules-grid"></section>
+
+    <!-- 已挂载本地 7.9GB《AI审图资料》真实 CAD 图纸原件可视化画廊 -->
+    <section class="card m-reveal" style="padding:20px 24px;margin-bottom:22px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;">
+        <div>
+          <div class="eyebrow">LINKED LOCAL CAD DRAWINGS · 苏交科设计原件</div>
+          <div style="font-weight:800;font-size:17px;margin-top:3px;">已挂载《AI审图资料》真实施工图原件直览（点击打开高清原页 + Vision 重识）</div>
+        </div>
+        <span class="badge badge-ok">本地 1,180 份原件已实时连通</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;">
+        <div class="subcard" style="overflow:hidden;cursor:pointer;" onclick="SB.openPdfPreview(29, 12)">
+          <img src="/assets/cad-previews/doc_29_p12.png" alt="E匝道桥箱梁构造图" style="width:100%;height:126px;object-fit:cover;object-position:center 24%;background:#fff;border-bottom:1px solid var(--border-soft);" />
+          <div style="padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--jsti-gold);font-family:Roboto,monospace;">第四册第六分册 · P12</div>
+            <div style="font-size:13px;font-weight:800;margin-top:2px;">丹徒枢纽 E 匝道桥箱梁一般构造图</div>
+          </div>
+        </div>
+        <div class="subcard" style="overflow:hidden;cursor:pointer;" onclick="SB.openPdfPreview(30, 15)">
+          <img src="/assets/cad-previews/doc_30_p15.png" alt="M匝道1号桥桥型布置图" style="width:100%;height:126px;object-fit:cover;object-position:center 24%;background:#fff;border-bottom:1px solid var(--border-soft);" />
+          <div style="padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--jsti-gold);font-family:Roboto,monospace;">第四册第七分册 · P15</div>
+            <div style="font-size:13px;font-weight:800;margin-top:2px;">丹徒枢纽 M 匝道1号桥桥型布置图</div>
+          </div>
+        </div>
+        <div class="subcard" style="overflow:hidden;cursor:pointer;" onclick="SB.openPdfPreview(24, 60)">
+          <img src="/assets/cad-previews/doc_24_p60.png" alt="镇江南互通连接部标高图" style="width:100%;height:126px;object-fit:cover;object-position:center 24%;background:#fff;border-bottom:1px solid var(--border-soft);" />
+          <div style="padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--jsti-gold);font-family:Roboto,monospace;">第四册第一分册 · P60</div>
+            <div style="font-size:13px;font-weight:800;margin-top:2px;">镇江南互通匝道连接部标高数据图</div>
+          </div>
+        </div>
+        <div class="subcard" style="overflow:hidden;cursor:pointer;" onclick="SB.openPdfPreview(25, 15)">
+          <img src="/assets/cad-previews/doc_25_p15.png" alt="上党互通纵断面设计图" style="width:100%;height:126px;object-fit:cover;object-position:center 24%;background:#fff;border-bottom:1px solid var(--border-soft);" />
+          <div style="padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--jsti-gold);font-family:Roboto,monospace;">第四册第二分册 · P15</div>
+            <div style="font-size:13px;font-weight:800;margin-top:2px;">上党互通式立交主线右幅纵断面图</div>
+          </div>
+        </div>
+        <div class="subcard" style="overflow:hidden;cursor:pointer;" onclick="SB.openPdfPreview(18, 120)">
+          <img src="/assets/cad-previews/doc_18_p120.png" alt="特殊路基搅拌桩布桩图" style="width:100%;height:126px;object-fit:cover;object-position:center 24%;background:#fff;border-bottom:1px solid var(--border-soft);" />
+          <div style="padding:10px 12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--jsti-gold);font-family:Roboto,monospace;">第二册第三分册 · P120</div>
+            <div style="font-size:13px;font-weight:800;margin-top:2px;">特殊路基水泥搅拌桩平面布桩图</div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- 极简底部资料库速查条（不再铺满整屏大表，按需检索即可） -->
     <section class="card m-reveal" style="padding:18px 24px;">

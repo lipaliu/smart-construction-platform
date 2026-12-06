@@ -10,10 +10,13 @@ import os
 import shutil
 import sqlite3
 
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+)
 DB_PATH = os.path.join(PLATFORM_ROOT, "data", "smart_construction.db")
 SAMPLES_DIR = os.path.join(PLATFORM_ROOT, "data", "test_samples")
-ARTIFACT_DIR = "/Users/wy/.gemini/antigravity/brain/e97f5394-a0ee-4677-9115-3e0cccb3e935"
+ARTIFACT_DIR = os.environ.get("ARTIFACT_DIR", SAMPLES_DIR)
 
 os.makedirs(SAMPLES_DIR, exist_ok=True)
 

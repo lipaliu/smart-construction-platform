@@ -5,6 +5,7 @@ data/llm_config.json
 *.pem
 
 # 本地运行缓存、临时上传与 480P 备份
+data/AI审图资料
 data/page_cache/
 data/uploads/
 data/generated_videos/orig_480p/

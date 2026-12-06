@@ -14,7 +14,10 @@ import tempfile
 import urllib.error
 import urllib.request
 
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+)
 CONFIG_PATH = os.path.join(PLATFORM_ROOT, "data", "llm_config.json")
 
 _FOREIGN_MODEL_RE = re.compile(r"claude|gpt|openai|gemini|anthropic|toapis|\bo[134]-", re.I)

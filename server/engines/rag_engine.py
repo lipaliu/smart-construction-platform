@@ -7,8 +7,27 @@ import re
 import sqlite3
 import subprocess
 
-SOURCE_ROOT = "/Users/wy/Desktop/智能建造/AI审图资料"
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+)
+
+
+def _resolve_source_root() -> str:
+    env_src = os.environ.get("SOURCE_ROOT")
+    if env_src:
+        return env_src
+    for candidate in (
+        os.path.join(PLATFORM_ROOT, "data", "AI审图资料"),
+        os.path.join(os.path.dirname(PLATFORM_ROOT), "AI审图资料"),
+        os.path.expanduser("~/Downloads/AI审图资料"),
+    ):
+        if os.path.exists(candidate):
+            return os.path.realpath(candidate)
+    return os.path.join(PLATFORM_ROOT, "data", "AI审图资料")
+
+
+SOURCE_ROOT = _resolve_source_root()
 PDF_ENGINE = os.path.join(PLATFORM_ROOT, "tools", "bin", "pdf_engine")
 PAGE_CACHE_DIR = os.path.join(PLATFORM_ROOT, "data", "page_cache")
 

@@ -7,7 +7,10 @@ import json
 import os
 import re
 
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+)
 VIDEOS_DIR = os.path.join(PLATFORM_ROOT, "data", "generated_videos")
 POSTERS_DIR = os.path.join(VIDEOS_DIR, "posters")
 ENHANCED_META_PATH = os.path.join(VIDEOS_DIR, "enhanced_meta.json")

@@ -86,6 +86,11 @@
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">左侧精准定位现行规范条文，右侧同步渲染 G4011 真实施工图纸，点击即可高清放大与翻页</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label class="btn btn-sm" style="cursor:pointer;">
+          上传图纸/PDF 抽字检索
+          <input id="rag-upload" type="file" accept="image/*,.pdf,.docx,.txt" style="display:none;" />
+        </label>
+        <button id="btn-export-rag-pdf" class="btn btn-primary btn-sm">编辑并导出核对文档 PDF ↓</button>
         <button id="btn-ocr-demo" class="btn btn-sm">实测 Vision OCR 纠偏</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
@@ -269,6 +274,51 @@
         await SB.openPdfPreview(d.items[0].id, 16);
         setTimeout(() => document.getElementById('sb-pdf-ocr-btn').click(), 380);
       }
+    });
+
+    let lastRagData = null;
+    const _origRunSearch = runSearch;
+    runSearch = async function () {
+      const q = document.getElementById('rag-q').value.trim();
+      const scope = document.getElementById('rag-scope').value;
+      const incDep = document.getElementById('rag-filter-dep').checked ? '0' : '1';
+      await _origRunSearch();
+      if (q) lastRagData = await SB.get(`/api/rag/search?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(scope)}&include_deprecated=${incDep}`);
+    };
+
+    document.getElementById('rag-upload').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      document.getElementById('result-meta').textContent = `正在实时 OCR 提取《${f.name}》图面文字…`;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        const ing = await SB.post('/api/upload/ingest', { file_name: f.name, file_base64: rd.result });
+        const cleanKw = String((ing && ing.extracted_text) || f.name).replace(/\s+/g, ' ').slice(0, 68).trim();
+        document.getElementById('rag-q').value = cleanKw || f.name;
+        await runSearch();
+        document.getElementById('result-meta').textContent = `已从《${f.name}》提取 ${(ing && ing.char_count) || 0} 字并完成双轨联查`;
+      };
+      rd.readAsDataURL(f);
+    });
+
+    document.getElementById('btn-export-rag-pdf').addEventListener('click', () => {
+      if (!SB.openDocStudio) return;
+      const q = document.getElementById('rag-q').value.trim();
+      const stds = (lastRagData && lastRagData.standard_results) || [];
+      const designs = (lastRagData && lastRagData.design_results) || [];
+      const desRows = designs.slice(0, 5).map(d => `| ${d.volume || d.sub_category || 'G4011'} | ${d.drawing_name || d.filename} | ${d.drawing_code || ('P' + d.page_num)} | 见施工图原件第 ${d.page_num} 页 |`).join('\n');
+      const stdLines = stds.slice(0, 5).map(r => `- **《${r.filename}》第 ${r.page_num} 页**（${r.status === 'active' ? '现行有效' : '已废止'}）：${r.snippet}`).join('\n');
+      const md = `## 一、检索问题与双轨核对摘要\n\n- **检索主题**：${q}\n- **召回结果**：现行规范 ${stds.length} 条 · G4011 施工图 ${designs.length} 份\n\n## 二、关联交付施工图纸清单\n\n| 册数 | 图名 | 图号与页码 | 现场核对说明 |\n|---|---|---|---|\n${desRows || '| G4011 施工图 | 见附图 | - | 原页高清核对 |'}\n\n## 三、现行规范条文依据摘录\n\n${stdLines || '- 已关联现行 JTG 公路工程标准库'}\n`;
+      const imgs = [];
+      document.querySelectorAll('#design-gallery img[data-doc]').forEach(im => {
+        if (im.src && im.style.display !== 'none') imgs.push({ src: im.src, label: im.alt || 'G4011 关联施工图纸', checked: imgs.length < 2 });
+      });
+      SB.openDocStudio({
+        moduleLabel: '04 规范与图纸智搜',
+        title: `G4011 规范与施工图纸双轨检索核对单 · ${q.slice(0, 20)}`,
+        markdown: md,
+        images: imgs
+      });
     });
 
     runSearch();

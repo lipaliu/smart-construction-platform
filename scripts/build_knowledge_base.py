@@ -11,8 +11,14 @@ import time
 import zipfile
 import xml.etree.ElementTree as ET
 
-SOURCE_ROOT = "/Users/wy/Desktop/智能建造/AI审图资料"
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+)
+SOURCE_ROOT = os.environ.get(
+    "SOURCE_ROOT",
+    os.path.realpath(os.path.join(PLATFORM_ROOT, "data", "AI审图资料")),
+)
 DB_PATH = os.path.join(PLATFORM_ROOT, "data", "smart_construction.db")
 PDF_ENGINE = os.path.join(PLATFORM_ROOT, "tools", "bin", "pdf_engine")
 

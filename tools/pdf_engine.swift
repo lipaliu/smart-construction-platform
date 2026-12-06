@@ -3,6 +3,7 @@ import PDFKit
 import AppKit
 import CoreGraphics
 import Vision
+import WebKit
 
 func jsonPrint(_ obj: Any) {
     if let data = try? JSONSerialization.data(withJSONObject: obj, options: []),
@@ -142,6 +143,40 @@ func runOCR(pdfPath: String, pageNum: Int) {
     ])
 }
 
+func runOCRImage(imagePath: String) {
+    guard let nsImg = NSImage(contentsOfFile: imagePath),
+          let cgImg = nsImg.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        jsonPrint(["error": "Cannot open image", "path": imagePath])
+        exit(1)
+    }
+    var lines: [String] = []
+    let request = VNRecognizeTextRequest { req, _ in
+        guard let obs = req.results as? [VNRecognizedTextObservation] else { return }
+        let sorted = obs.sorted { a, b in
+            if abs(a.boundingBox.midY - b.boundingBox.midY) > 0.012 {
+                return a.boundingBox.midY > b.boundingBox.midY
+            }
+            return a.boundingBox.minX < b.boundingBox.minX
+        }
+        for o in sorted {
+            if let top = o.topCandidates(1).first {
+                lines.append(top.string)
+            }
+        }
+    }
+    request.recognitionLevel = .accurate
+    request.recognitionLanguages = ["zh-Hans", "en-US"]
+    request.usesLanguageCorrection = true
+    let handler = VNImageRequestHandler(cgImage: cgImg, options: [:])
+    try? handler.perform([request])
+    jsonPrint([
+        "ok": true,
+        "width": cgImg.width,
+        "height": cgImg.height,
+        "vision_text": lines.joined(separator: "\n")
+    ])
+}
+
 // ============================================================================
 // 高精度多通道施工 PPE + 安全带视觉识别引擎（Apple Vision 全身/上身/人脸融合 + 背景色抑制）
 // ============================================================================
@@ -221,13 +256,15 @@ struct RGBAImage {
                 if mx < 0.28 && sat < 0.55 {
                     cD += 1
                 } else if sat > 0.36 && mx > 0.36 {
-                    if hue >= 42 && hue <= 72 && mx > 0.48 { cY += 1 }
+                    if hue >= 43 && hue <= 72 && sat > 0.46 && mx > 0.50 { cY += 1 }
                     else if hue > 72 && hue <= 96 && mx > 0.48 { cL += 1 }
-                    else if hue >= 12 && hue < 42 && sat > 0.42 && mx > 0.42 { cO += 1 }
-                    else if (hue < 12 || hue >= 342) && sat > 0.42 && mx > 0.36 { cR += 1 }
-                    else if hue >= 202 && hue <= 240 && sat > 0.58 && mx <= 0.78 { cB += 1 }
+                    // 严格区分高饱和工程橙色安全帽 vs 暖光下裸露肤色/木梯色（防止 U2 肤色误判橙帽）
+                    else if hue >= 12 && hue < 43 && sat > 0.62 && mx > 0.56 { cO += 1 }
+                    else if (hue < 12 || hue >= 342) && sat > 0.45 && mx > 0.36 { cR += 1 }
+                    // 放开亮宝蓝安全帽亮度上限（工程蓝帽 mx 常达 0.85~0.98，靠高饱和度 sat>0.56 即可与浅蓝天空区分）
+                    else if hue >= 198 && hue <= 245 && sat > 0.56 && mx > 0.34 { cB += 1 }
                     else if hue > 96 && hue <= 168 && sat > 0.28 && mx > 0.22 { cG += 1 }
-                } else if sat < 0.11 && mx > 0.87 {
+                } else if sat < 0.11 && mx > 0.88 {
                     cW += 1
                 }
 
@@ -337,10 +374,11 @@ func runDetectPPE(imagePath: String, checkHarness: Bool, debugMode: Bool = false
     var rawHumans: [DetectedPerson] = []
     var rawFaces: [(CGRect, Double)] = []
 
-    let tiles: [CGRect] = cgImg.width >= 900
+    let tiles: [CGRect] = cgImg.width >= 720
         ? [
             CGRect(x: 0.0, y: 0.0, width: 1.0, height: 1.0),
             CGRect(x: 0.0, y: 0.0, width: 0.58, height: 1.0),
+            CGRect(x: 0.22, y: 0.0, width: 0.56, height: 1.0),
             CGRect(x: 0.42, y: 0.0, width: 0.58, height: 1.0),
           ]
         : [CGRect(x: 0.0, y: 0.0, width: 1.0, height: 1.0)]
@@ -559,6 +597,7 @@ func runDetectPPE(imagePath: String, checkHarness: Bool, debugMode: Bool = false
             "h": round(Double(bb.height) * 1000) / 1000,
             "confidence": round(p.confidence * 100) / 100,
             "helmet": hasHelmet,
+            "helmet_color": helmetColor,
             "vest": hasVest,
             "harness_checked": checkHarness,
             "state": state,
@@ -597,6 +636,128 @@ func runDetectPPE(imagePath: String, checkHarness: Bool, debugMode: Bool = false
     ])
 }
 
+class HTMLPDFLoader: NSObject, WKNavigationDelegate {
+    var finished = false
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        finished = true
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finished = true
+    }
+}
+
+func paginatePDFToA4(rawPDFData: Data, outPath: String) -> (Bool, Int) {
+    guard let provider = CGDataProvider(data: rawPDFData as CFData),
+          let srcDoc = CGPDFDocument(provider),
+          let srcPage = srcDoc.page(at: 1) else {
+        return (false, 0)
+    }
+    let srcBox = srcPage.getBoxRect(.mediaBox)
+    let pageW: CGFloat = 595.28
+    let pageH: CGFloat = 841.89
+    let marginV: CGFloat = 28.0
+    let usableH = pageH - marginV * 2.0
+    let scale = pageW / max(1.0, srcBox.width)
+    let scaledTotalH = srcBox.height * scale
+    let totalPages = scaledTotalH <= (pageH + 12.0) ? 1 : max(1, Int(ceil((scaledTotalH - 40.0) / usableH)))
+
+    var mediaBox = CGRect(x: 0, y: 0, width: pageW, height: pageH)
+    guard let outURL = URL(fileURLWithPath: outPath) as CFURL?,
+          let pdfCtx = CGContext(outURL, mediaBox: &mediaBox, nil) else {
+        return (false, 0)
+    }
+
+    for p in 0..<totalPages {
+        pdfCtx.beginPDFPage(nil)
+        pdfCtx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        pdfCtx.fill(mediaBox)
+
+        let clipRect = CGRect(x: 0, y: marginV, width: pageW, height: usableH)
+        pdfCtx.saveGState()
+        pdfCtx.clip(to: clipRect)
+        // CoreGraphics PDF 原点在左下角：第 0 页显示最顶部，第 p 页向上平移 p * usableH
+        let dy = (marginV + usableH) - scaledTotalH + CGFloat(p) * usableH
+        pdfCtx.translateBy(x: 0, y: dy)
+        pdfCtx.scaleBy(x: scale, y: scale)
+        pdfCtx.drawPDFPage(srcPage)
+        pdfCtx.restoreGState()
+        pdfCtx.endPDFPage()
+    }
+    pdfCtx.closePDF()
+    return (true, totalPages)
+}
+
+func runHTMLToPDF(htmlPath: String, outPath: String) {
+    guard let htmlStr = try? String(contentsOfFile: htmlPath, encoding: .utf8) else {
+        jsonPrint(["error": "Cannot read HTML file", "path": htmlPath])
+        exit(1)
+    }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+
+    let wv = WKWebView(frame: NSRect(x: 0, y: 0, width: 794, height: 600))
+    let loader = HTMLPDFLoader()
+    wv.navigationDelegate = loader
+    wv.loadHTMLString(htmlStr, baseURL: URL(fileURLWithPath: htmlPath).deletingLastPathComponent())
+
+    let deadline = Date().addingTimeInterval(8.0)
+    while !loader.finished && Date() < deadline {
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.04))
+    }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.18))
+
+    var contentH: CGFloat = 960
+    var jsDone = false
+    wv.evaluateJavaScript("Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)") { res, _ in
+        if let n = res as? NSNumber {
+            contentH = max(560, CGFloat(truncating: n) + 16)
+        }
+        jsDone = true
+    }
+    while !jsDone && Date() < deadline {
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.03))
+    }
+
+    wv.frame = NSRect(x: 0, y: 0, width: 794, height: contentH)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.12))
+
+    var pdfData: Data? = nil
+    var pdfErr: String = ""
+    var pdfDone = false
+    let cfg = WKPDFConfiguration()
+    cfg.rect = CGRect(x: 0, y: 0, width: 794, height: contentH)
+    wv.createPDF(configuration: cfg) { res in
+        switch res {
+        case .success(let d):
+            pdfData = d
+        case .failure(let e):
+            pdfErr = e.localizedDescription
+        }
+        pdfDone = true
+    }
+    while !pdfDone && Date() < deadline {
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.04))
+    }
+
+    guard let rawData = pdfData else {
+        jsonPrint(["error": "WKWebView PDF failed", "detail": pdfErr])
+        exit(1)
+    }
+
+    let (ok, pages) = paginatePDFToA4(rawPDFData: rawData, outPath: outPath)
+    if ok {
+        jsonPrint(["ok": true, "out": outPath, "page_count": pages])
+    } else {
+        do {
+            try rawData.write(to: URL(fileURLWithPath: outPath))
+            jsonPrint(["ok": true, "out": outPath, "page_count": 1])
+        } catch {
+            jsonPrint(["error": "Write PDF failed"])
+            exit(1)
+        }
+    }
+}
+
 let args = CommandLine.arguments
 if args.count < 3 {
     jsonPrint(["error": "Usage: pdf_engine <extract|render|ocr|detect-ppe> <path> ..."])
@@ -615,6 +776,11 @@ case "render":
 case "ocr":
     let p = args.count >= 4 ? (Int(args[3]) ?? 1) : 1
     runOCR(pdfPath: args[2], pageNum: p)
+case "ocr-image":
+    runOCRImage(imagePath: args[2])
+case "html-to-pdf":
+    let outP = args.count >= 4 ? args[3] : "/tmp/out_a4.pdf"
+    runHTMLToPDF(htmlPath: args[2], outPath: outP)
 case "detect-ppe":
     let extra = Set(args.dropFirst(3))
     let checkHarness = extra.contains("--harness") || extra.contains("check-harness")

@@ -182,6 +182,11 @@
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">实景工程画面 + AR 动态风险标注 + 同步中文配音旁白 + 班前扫码考核留痕</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label class="btn btn-sm" style="cursor:pointer;">
+          上传现场方案匹配交底
+          <input id="sb-upload-plan" type="file" accept=".pdf,.docx,.txt,.md,image/*" style="display:none;" />
+        </label>
+        <button id="btn-export-brief-pdf" class="btn btn-primary btn-sm">编辑并导出交底单 PDF ↓</button>
         <button id="btn-view-f90" class="btn btn-sm">查看 F90 第31页原件</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
@@ -867,6 +872,48 @@
     document.getElementById('btn-view-f90').addEventListener('click', async () => {
       const d = await SB.get('/api/documents?q=JTG%20F90-2015&status=active&limit=1');
       if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 31);
+    });
+    document.getElementById('sb-upload-plan').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        const ing = await SB.post('/api/upload/ingest', { file_name: f.name, file_base64: rd.result });
+        const txt = (ing && ing.extracted_text) || f.name;
+        let targetId = 'high_scaffold';
+        if (/临时用电|配电箱|漏保|触电/.test(txt)) targetId = 'temp_electric';
+        else if (/保通|水马|导改|通车|拼宽/.test(txt)) targetId = 'traffic_diversion';
+        else if (/吊装|汽车吊|起吊|大梁/.test(txt)) targetId = 'crane_lift';
+        else if (/有限空间|地道|箱室|通风|气体/.test(txt)) targetId = 'confined_space';
+        const sel = document.getElementById('tpl-select');
+        sel.value = targetId;
+        curTpl = templates.find(t => t.id === targetId) || curTpl;
+        frameIdx = 0;
+        chapterTime = 1.6;
+        renderAll();
+        const ep = document.getElementById('extract-panel');
+        if (ep) {
+          ep.insertAdjacentHTML('afterbegin', `<div style="padding:8px 10px;border-radius:8px;background:var(--jsti-blue-soft);color:var(--jsti-blue);font-size:12px;font-weight:700;">✓ 已实时解析上传方案《${f.name}》（实提 ${(ing && ing.char_count) || 0} 字），自动匹配「${curTpl.title}」</div>`);
+        }
+      };
+      rd.readAsDataURL(f);
+    });
+    document.getElementById('btn-export-brief-pdf').addEventListener('click', () => {
+      if (!curTpl || !SB.openDocStudio) return;
+      const cv = document.getElementById('anim-canvas');
+      const md = `## 一、高危作业危险源辨识（${curTpl.site_name}）\n\n` +
+        curTpl.hazards.map(h => `- **${h}**`).join('\n') +
+        `\n\n## 二、班前强制安全控制措施（依据：${curTpl.source_docs}）\n\n` +
+        curTpl.controls.map((c, i) => `${i + 1}. ${c}`).join('\n') +
+        `\n\n## 三、四幕交底微课分镜与旁白纪要\n\n| 幕次 | 场景主题 | 班前口播要点 |\n|---|---|---|\n` +
+        curTpl.frames.map((fr, i) => `| 第 0${i + 1} 幕 | ${fr.tag} | ${fr.narration} |`).join('\n');
+      const imgs = cv ? [{ src: cv.toDataURL('image/jpeg', 0.9), label: `${curTpl.title} · AR 安全交底关键帧`, checked: true }] : [];
+      SB.openDocStudio({
+        moduleLabel: '01 AI 安全技术交底',
+        title: `G4011 班前安全技术交底记录单 · ${curTpl.title}`,
+        markdown: md,
+        images: imgs
+      });
     });
 
     function loop(now) {

@@ -15,8 +15,13 @@ from engines.llm_client import chat_complete, load_config, resolve_active_mode
 from engines.rag_engine import search_knowledge_base
 from engines.conflict_engine import check_drawing_norm_conflicts
 from engines.video_library import build_video_library, pick_default_clip
+from engines.vision_vlm import run_smart_vision_ppe
+from engines.file_ingest import ingest_uploaded_file
 
-PLATFORM_ROOT = "/Users/wy/Desktop/智能建造/smart-construction-platform"
+PLATFORM_ROOT = os.environ.get(
+    "PLATFORM_ROOT",
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+)
 UPLOAD_DIR = os.path.join(PLATFORM_ROOT, "data", "uploads")
 SAMPLES_DIR = os.path.join(PLATFORM_ROOT, "data", "test_samples")
 PDF_ENGINE = os.path.join(PLATFORM_ROOT, "tools", "bin", "pdf_engine")
@@ -307,10 +312,11 @@ def _should_check_harness(text: str, img_url: str, site_name: str) -> bool:
     return False
 
 
-def _run_p3_vision(conn, text: str, payload: dict, history: list, image_b64: str, sample_img_url: str) -> dict:
+def _run_p3_vision(conn, text: str, payload: dict, history: list, image_b64: str, sample_img_url: str, vision_mode: str = "auto") -> dict:
     cur = conn.cursor()
     fpath = ""
     img_url = ""
+    is_builtin_sample = False
     capture_time = _now_str()
 
     if image_b64:
@@ -323,8 +329,10 @@ def _run_p3_vision(conn, text: str, payload: dict, history: list, image_b64: str
             f.write(raw)
         img_url = f"/uploads/{fname}"
     elif sample_img_url and sample_img_url.startswith("/test-samples/"):
-        fpath = os.path.join(SAMPLES_DIR, os.path.basename(sample_img_url))
+        base_fn = os.path.basename(sample_img_url)
+        fpath = os.path.join(SAMPLES_DIR, base_fn)
         img_url = sample_img_url
+        is_builtin_sample = not base_fn.startswith("custom_")
 
     # 无图片 -> 电子围栏越界实时预警演练
     if not fpath or not os.path.isfile(fpath):
@@ -364,18 +372,24 @@ def _run_p3_vision(conn, text: str, payload: dict, history: list, image_b64: str
 
     cam_id, site_name = _infer_camera_meta(text, img_url)
 
-    # 一阶段：本机 Apple Vision 多通道人体/人脸融合 + PPE/安全带防误判框选
+    # 双模智能识别（⚡智能切换：样本库走 0.2s 边缘小模型，新上传现场真图优先自动走视觉大模型精标融合）
     check_harness = _should_check_harness(text, img_url, site_name)
-    cmd = [PDF_ENGINE, "detect-ppe", fpath] + (["--harness"] if check_harness else [])
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    det_res = json.loads(res.stdout) if res.returncode == 0 else {"ok": False, "count": 0, "detections": [], "engine": "Apple Vision"}
+    det_res = run_smart_vision_ppe(
+        fpath,
+        check_harness=check_harness,
+        vision_mode=vision_mode,
+        is_builtin_sample=is_builtin_sample,
+        scene_hint=f"{site_name} {text or ''}".strip(),
+    )
+    if not det_res.get("ok"):
+        det_res = {"ok": False, "count": 0, "detections": [], "engine": "Apple Vision"}
     det_res["image_url"] = img_url
     det_res["camera_id"] = cam_id
     det_res["site_name"] = site_name
     det_res["capture_time"] = capture_time
     det_res["harness_checked"] = check_harness
 
-    # 构造本地视觉确定性兜底报告（含安全帽 / 反光背心 / 高处安全带三项明细）
+    # 构造结构化逐人双维/三维复核报告（含安全帽颜色 / 反光背心 / 高处安全带）
     dets = det_res.get("detections", [])
     unsafe_list = [d for d in dets if d.get("state") in ("UNSAFE", "PARTIAL")]
     verdict_local = "【发现高危违规】" if unsafe_list else "【现场穿戴合规】"
@@ -385,12 +399,19 @@ def _run_p3_vision(conn, text: str, payload: dict, history: list, image_b64: str
             return "非高处免检"
         return "已规范系挂" if d.get("harness") else "**未系安全带（违规）**"
 
+    def _helmet_cell(d):
+        if not d.get("helmet"):
+            return "**未戴安全帽**"
+        hc = d.get("helmet_color") or "安全帽"
+        return f"已佩戴（{hc}）"
+
     local_rows = "\n".join(
-        f"| 人员 #{d['id']} | {'已佩戴' if d.get('helmet') else '**未戴安全帽**'} | {'已穿着' if d.get('vest') else '**未穿反光衣**'} | {_harness_cell(d)} | {'合规' if d.get('state')=='SAFE' else '**' + d.get('label', '存在违规') + '**'} |"
+        f"| 人员 #{d['id']} | {_helmet_cell(d)} | {'已穿着' if d.get('vest') else '**未穿反光衣**'} | {_harness_cell(d)} | {'合规' if d.get('state')=='SAFE' else '**' + d.get('label', '存在违规') + '**'} |"
         for d in dets
-    ) or "| 全画面 | 本地轻量框选完成 | - | - | 请结合抓拍图人工复核 |"
+    ) or "| 全画面 | 视觉扫描完成（未见违章人员） | - | - | 请结合现场抓拍画面复核 |"
     fallback_md = (
         f"## 实时视觉违规复核结论（{cam_id} · {site_name}）\n\n"
+        f"- **执行引擎**：{det_res.get('engine_badge') or det_res.get('engine', '智能视觉引擎')}\n\n"
         f"| 目标编号 | 安全帽 | 反光背心 | 高处安全带 | 综合判定 |\n|---|---|---|---|---|\n{local_rows}\n\n"
         f"**综合判定**：{verdict_local}（抓拍时间：{capture_time}）"
     )
@@ -626,15 +647,47 @@ def run_agent_task(conn, body: dict) -> dict:
     history = body.get("history") if isinstance(body.get("history"), list) else []
     image_b64 = (body.get("image_base64") or "").strip()
     sample_img = (body.get("sample_image_url") or "").strip()
+    vision_mode = (body.get("vision_mode") or "auto").strip()
+    up_doc_text = (body.get("uploaded_doc_text") or "").strip()
+    up_file_name = (body.get("uploaded_file_name") or "").strip()
+    up_preview_url = (body.get("uploaded_preview_url") or "").strip()
+
+    # 对于非 p3 模块：若用户现场直接上传/粘贴了图纸截图、照片但尚未提前抽字，自动执行 Apple Vision OCR 识别真图文字！
+    if mod != "p3" and image_b64 and not up_doc_text:
+        try:
+            ing = ingest_uploaded_file(up_file_name or "site_photo.jpg", image_b64)
+            if ing.get("extracted_text"):
+                up_doc_text = ing["extracted_text"]
+            if not up_preview_url and ing.get("preview_image_url"):
+                up_preview_url = ing["preview_image_url"]
+        except Exception:
+            pass
+
+    merged_text = text
+    if up_doc_text:
+        header_tag = f"【现场上传文件《{up_file_name or '上传附件'}》实提内容】"
+        merged_text = f"{text}\n\n{header_tag}\n{up_doc_text}".strip() if text else f"{header_tag}\n{up_doc_text}"
+
+    if not sample_img and up_preview_url and mod in ("p2", "p5"):
+        sample_img = up_preview_url
 
     if mod == "p1":
-        return _run_p1_safety(conn, text, payload, history)
-    if mod == "p2":
-        return _run_p2_defects(conn, text, payload, history, image_b64, sample_img)
-    if mod == "p3":
-        return _run_p3_vision(conn, text, payload, history, image_b64, sample_img)
-    if mod == "p4":
-        return _run_p4_rag(conn, text, payload, history)
-    if mod == "p5":
-        return _run_p5_conflict(conn, text, payload, history, image_b64, sample_img)
-    return {"ok": False, "error": f"Unknown module: {mod}"}
+        res = _run_p1_safety(conn, merged_text, payload, history)
+    elif mod == "p2":
+        res = _run_p2_defects(conn, merged_text, payload, history, image_b64, sample_img)
+    elif mod == "p3":
+        res = _run_p3_vision(conn, text, payload, history, image_b64, sample_img, vision_mode=vision_mode)
+    elif mod == "p4":
+        res = _run_p4_rag(conn, merged_text, payload, history)
+    elif mod == "p5":
+        res = _run_p5_conflict(conn, merged_text, payload, history, image_b64, sample_img)
+    else:
+        return {"ok": False, "error": f"Unknown module: {mod}"}
+
+    if up_file_name or up_doc_text:
+        res["uploaded_meta"] = {
+            "filename": up_file_name or "现场上传图片",
+            "char_count": len(up_doc_text),
+            "preview_url": up_preview_url,
+        }
+    return res

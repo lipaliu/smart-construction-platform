@@ -26,6 +26,7 @@
         <div style="font-size:13px;color:var(--text-muted);">对接现行规范、施工图纸、设计变更与指挥部管理文件，核对指标偏差与新旧标准冲突并直出原件来源</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-export-cf-pdf" class="btn btn-primary btn-sm">编辑并导出审查报告 PDF ↓</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
     </section>
@@ -33,10 +34,17 @@
     <div class="split-2">
       <!-- 左侧：待核查图纸说明 / 设计变更单输入区 -->
       <div class="card m-reveal" style="padding:20px;display:grid;gap:14px;">
-        <div>
-          <div class="eyebrow">INPUT · DRAWING / CHANGE / DIRECTIVE</div>
-          <strong style="font-size:15px;">粘贴施工图技术说明、设计变更或指标描述</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div class="eyebrow">INPUT · DRAWING / CHANGE / DIRECTIVE</div>
+            <strong style="font-size:15px;">粘贴说明，或直接上传方案 PDF / Word / 图纸实拍照</strong>
+          </div>
+          <label class="btn btn-sm btn-gold" style="cursor:pointer;">
+            上传真文件/照片自动抽字
+            <input id="cf-upload" type="file" accept="image/*,.pdf,.docx,.txt,.md" style="display:none;" />
+          </label>
         </div>
+        <div id="cf-upload-tip" style="display:none;font-size:12px;padding:7px 10px;border-radius:8px;background:var(--jsti-blue-soft);color:var(--jsti-blue);font-weight:700;"></div>
         <textarea id="cf-text" class="textarea" rows="8" placeholder="直接粘贴施工图说明、设计变更单或提问，例如：&#10;丹徒枢纽 E 匝道桥 0 号块施工图引用《公路桥涵施工技术规范》(JTJ 041-2000)，主筋间距允许偏差标注 ±18mm，C50 预应力箱梁粗集料压碎指标要求 ≤14%。"></textarea>
         <div>
           <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">设计变更 / 指挥部补充口径（可选）</label>
@@ -184,6 +192,57 @@
       document.getElementById('cf-change').value = p.change;
       runConflictCheck();
     }));
+
+    let lastCfRes = null;
+    let uploadedCfImg = '';
+    const _origCf = runConflictCheck;
+    runConflictCheck = async function () {
+      const text = document.getElementById('cf-text').value.trim();
+      const change = document.getElementById('cf-change').value.trim();
+      const out = await _origCf();
+      if (text || change) lastCfRes = await SB.post('/api/conflict/check', { text, change_note: change });
+      return out;
+    };
+
+    document.getElementById('cf-upload').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const tip = document.getElementById('cf-upload-tip');
+      tip.style.display = 'block';
+      tip.textContent = `正在实时解析《${f.name}》（PDFKit / Vision OCR）…`;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        const ing = await SB.post('/api/upload/ingest', { file_name: f.name, file_base64: rd.result });
+        uploadedCfImg = (ing && ing.preview_image_url) || (f.type.startsWith('image/') ? rd.result : '');
+        if (ing && ing.extracted_text) {
+          document.getElementById('cf-text').value = ing.extracted_text;
+          tip.textContent = `✓ 已从《${f.name}》真实提取 ${ing.char_count} 字并自动执行冲突核查`;
+        } else {
+          tip.textContent = `✓ 已载入《${f.name}》`;
+        }
+        await runConflictCheck();
+      };
+      rd.readAsDataURL(f);
+    });
+
+    document.getElementById('btn-export-cf-pdf').addEventListener('click', () => {
+      if (!SB.openDocStudio) return;
+      const findings = (lastCfRes && lastCfRes.findings) || [];
+      const s = (lastCfRes && lastCfRes.summary) || { err: 0, warn: 0, ok: 0 };
+      const rows = findings.map(f => `| ${f.category} | ${f.location || '图纸说明/方案正文'} | ${f.clause || f.source || '现行公路规范'} | ${f.suggestion || f.detail} |`).join('\n');
+      const md = `## 一、跨文件冲突审查总评\n\n- **审查统计**：红线冲突 **${s.err} 项** · 效力提示 **${s.warn} 项** · 核验通过 **${s.ok} 项**（已硬隔离本地 220 本废止旧标）\n\n## 二、标准四列审查问题清单\n\n| 问题类别 | 所在位置 / 章节 | 依据条款 | 修改建议 |\n|---|---|---|---|\n${rows || '| 合规核验 | 全文 | 现行 JTG 标准 | 未见规范冲突 |'}\n`;
+      const imgs = [];
+      if (uploadedCfImg) imgs.push({ src: uploadedCfImg, label: '现场上传图纸/方案原件预览', checked: true });
+      document.querySelectorAll('#cf-designs img[data-doc]').forEach(im => {
+        if (im.src && im.style.display !== 'none') imgs.push({ src: im.src, label: im.alt || 'G4011 对照施工图纸', checked: imgs.length < 2 });
+      });
+      SB.openDocStudio({
+        moduleLabel: '05 图纸变更与规范冲突核查',
+        title: `G4011 图纸变更与专项方案合规审查报告`,
+        markdown: md,
+        images: imgs
+      });
+    });
 
     document.getElementById('cf-text').value = PRESETS.bridge.text;
     document.getElementById('cf-change').value = PRESETS.bridge.change;

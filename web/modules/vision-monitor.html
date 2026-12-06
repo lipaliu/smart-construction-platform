@@ -21,6 +21,7 @@
         <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">支持工点监控流电子围栏模拟 + 上传现场照片实时调用 Apple Vision 检测人物与安全装备</div>
       </div>
       <div id="module-action-slot" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button id="btn-top-export-pdf" class="btn btn-primary btn-sm">编辑并导出巡检 PDF ↓</button>
         <button id="btn-view-std" class="btn btn-sm">查看 1508 安全防护规范</button>
         <a href="/workbench.html" class="btn btn-sm">返回后台总览</a>
       </div>
@@ -53,16 +54,30 @@
         <div class="card m-reveal" style="padding:20px;display:grid;gap:12px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
             <div>
-              <div class="eyebrow">REAL PHOTO DETECTION</div>
-              <strong style="font-size:15.5px;">真实工地照片视觉检测（Apple Vision 原生引擎）</strong>
-              <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">上传包含施工人员的 JPG/PNG 照片，实时框选人体并分析安全帽与反光背心佩戴情况</div>
+              <div class="eyebrow">REAL PHOTO DETECTION · DUAL ENGINE</div>
+              <strong style="font-size:15.5px;">现场真图实时视觉检测（⚡智能切换：边缘小模型 ⇄ 视觉大模型精标）</strong>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">支持现场任意实拍 JPG/PNG 实时框选人员、安全帽颜色与反光衣双维状态，并一键在线编辑导出 PDF 报告</div>
             </div>
-            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-              选择照片检测
-              <input id="img-upload" type="file" accept="image/*" style="display:none;" />
-            </label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="vm-mode-sel" class="select" style="width:auto;font-size:12.5px;font-weight:700;padding:6px 10px;">
+                <option value="auto">⚡ 智能切换（推荐）</option>
+                <option value="vlm">🎯 视觉大模型精标</option>
+                <option value="edge">🚀 边缘小模型 (0.2s)</option>
+              </select>
+              <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                上传现场真图检测
+                <input id="img-upload" type="file" accept="image/*" style="display:none;" />
+              </label>
+              <button id="btn-export-vision-pdf" class="btn btn-sm" style="display:none;">编辑并导出 PDF ↓</button>
+            </div>
           </div>
-          <div id="upload-status" style="font-size:13px;color:var(--text-muted);">尚未上传照片（检出疑似违章将自动生成右侧整改通知单）</div>
+          <div id="upload-status" style="font-size:13px;color:var(--text-muted);">尚未上传照片（可直接上传任意现场实拍照，或点击下方快捷样本实测双维框选）</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm" data-vsample="/test-samples/sample_no_harness.jpg|高处临边未系挂安全带实测">实测：高处未系带</button>
+            <button class="btn btn-sm" data-vsample="/test-samples/sample_ppe_violation.jpg|桥面钢筋区未戴安全帽实测">实测：未戴安全帽</button>
+            <button class="btn btn-sm" data-vsample="/test-samples/sample_crane_zone.jpg|汽车吊装警戒区闯入实测">实测：吊装警戒区</button>
+            <button class="btn btn-sm" data-vsample="/test-samples/sample_ppe_safe.jpg|桥面双人穿戴合规正样本">实测：穿戴合规样本</button>
+          </div>
           <div id="upload-preview-wrap" style="display:none;">
             <canvas id="upload-cv" style="max-width:100%;border-radius:8px;border:1px solid var(--border-main);"></canvas>
             <div id="upload-det-list" style="display:grid;gap:6px;margin-top:10px;font-size:13px;"></div>
@@ -139,40 +154,99 @@
       if (d.items && d.items[0]) SB.openPdfPreview(d.items[0].id, 1);
     });
 
+    let lastVisionResult = null;
+    function renderBoxesOnCanvas(cv, img, dets) {
+      const ratio = Math.min(1, 700 / img.width);
+      cv.width = Math.round(img.width * ratio);
+      cv.height = Math.round(img.height * ratio);
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      (dets || []).forEach(d => {
+        const col = d.state === 'SAFE' ? '#15803D' : (d.state === 'PARTIAL' ? '#D97706' : '#DC2626');
+        const noH = d.state !== 'SAFE' && d.helmet && d.vest && d.harness_checked && d.harness === false;
+        const tag = d.state === 'SAFE' ? '合规' : (noH ? '未系安全带' : (!d.helmet && !d.vest ? '帽衣双缺' : (!d.helmet ? '未戴安全帽' : '缺反光衣')));
+        const hCol = String(d.helmet_color || '').replace('安全帽', '') || '帽';
+        const sub = `${d.helmet ? '帽✓' + hCol : '帽✗'}  ${d.vest ? '衣✓' : '衣✗'}`;
+        const x = d.x * cv.width, y = d.y * cv.height, w = d.w * cv.width, h = d.h * cv.height;
+        ctx.strokeStyle = col; ctx.lineWidth = 2.8; ctx.strokeRect(x, y, w, h);
+        const line1 = `#${d.id} ${tag}`;
+        ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
+        const tw = Math.max(118, ctx.measureText(line1).width + 16, ctx.measureText(sub).width + 16);
+        const lx = Math.max(0, Math.min(cv.width - tw, x));
+        const ty = Math.max(0, y - 39);
+        ctx.fillStyle = col; ctx.fillRect(lx, ty, tw, 20);
+        ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.fillRect(lx, ty + 20, tw, 19);
+        ctx.fillStyle = '#fff'; ctx.fillText(line1, lx + 6, ty + 14);
+        ctx.font = 'bold 11px monospace'; ctx.fillStyle = d.helmet && d.vest ? '#86EFAC' : '#FDE68A';
+        ctx.fillText(sub, lx + 6, ty + 34);
+      });
+    }
+
+    document.getElementById('btn-export-vision-pdf').addEventListener('click', () => {
+      if (!SB.openDocStudio) return;
+      const cv = document.getElementById('upload-cv');
+      const detList = (lastVisionResult && lastVisionResult.detections) || [];
+      const rows = detList.map(d =>
+        `| 人员 #${d.id} | ${d.helmet ? '已佩戴(' + (d.helmet_color || '安全帽') + ')' : '**未戴安全帽**'} | ${d.vest ? '已穿着' : '**未穿反光衣**'} | ${d.state === 'SAFE' ? '合规' : '**' + d.label + '**'} |`
+      ).join('\n');
+      const alertRows = (alerts || []).slice(0, 5).map(a =>
+        `| ${a.alert_code} | ${a.camera_id} · ${a.site_name} | ${a.rule_name} | ${a.status === 'pending' ? '**待整改**' : (a.status === 'fixed' ? '已派单' : '误报入池')} |`
+      ).join('\n');
+      const md = `## 一、现场 AI 视觉安全巡检复核结论\n\n- **检测引擎**：${(lastVisionResult && (lastVisionResult.engine_badge || lastVisionResult.engine)) || '⚡ 智能切换双模视觉引擎'}\n- **本次检出人数**：${lastVisionResult ? lastVisionResult.count + ' 人' : '实时监控巡检中'}\n\n| 目标编号 | 安全帽状态 | 反光背心状态 | 综合判定 |\n|---|---|---|---|\n${rows || '| 实时监控画面 | 电子围栏与 PPE 持续巡检中 | 见下方台账 | 待复核 |'}\n\n## 二、现场违规告警闭环台账摘要\n\n| 告警单号 | 监控点位与工点 | 触发违规事项 | 处置状态 |\n|---|---|---|---|\n${alertRows || '| - | 暂无历史告警 | - | - |'}\n`;
+      const imgs = (cv && cv.width > 10 && lastVisionResult)
+        ? [{ src: cv.toDataURL('image/jpeg', 0.92), label: '现场真图 AI 逐人双维框选留证', checked: true }]
+        : [{ src: document.getElementById('live-cv').toDataURL('image/jpeg', 0.9), label: '工点监控电子围栏巡检画面', checked: true }];
+      SB.openDocStudio({
+        moduleLabel: '03 AI 视觉现场违规识别',
+        title: `G4011 现场 AI 视觉安全巡检与整改通知单`,
+        markdown: md,
+        images: imgs
+      });
+    });
+    document.getElementById('btn-top-export-pdf').addEventListener('click', () => {
+      document.getElementById('btn-export-vision-pdf').click();
+    });
+    document.querySelectorAll('[data-vsample]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const [imgUrl, title] = btn.dataset.vsample.split('|');
+        const vMode = document.getElementById('vm-mode-sel').value;
+        const st = document.getElementById('upload-status');
+        st.innerHTML = `<strong style="color:var(--jsti-blue);">正在运行双模视觉检测：${title}…</strong>`;
+        const res = await SB.post('/api/vision/analyze-sample', { image_url: imgUrl, site_name: title, vision_mode: vMode });
+        if (!res.ok) return;
+        lastVisionResult = res;
+        document.getElementById('btn-export-vision-pdf').style.display = 'inline-flex';
+        st.innerHTML = `<strong style="color:var(--success);">检测完成（${res.engine_badge || res.engine}）：共识别 ${res.count} 名人员${res.alert_created ? `，已生成告警单 ${res.alert_created}` : '，全员穿戴合规'}</strong>`;
+        document.getElementById('upload-preview-wrap').style.display = 'block';
+        const img = new Image();
+        img.onload = () => renderBoxesOnCanvas(document.getElementById('upload-cv'), img, res.detections || []);
+        img.src = imgUrl;
+        document.getElementById('upload-det-list').innerHTML = (res.detections || []).map(d => `
+          <div class="subcard" style="padding:8px 12px;display:flex;justify-content:space-between;">
+            <span><strong>Person #${d.id}</strong> · ${d.label}</span>
+            <span class="badge ${d.state === 'SAFE' ? 'badge-ok' : d.state === 'PARTIAL' ? 'badge-warn' : 'badge-err'}">${d.state} · ${d.confidence}</span>
+          </div>
+        `).join('');
+        loadAlerts();
+      });
+    });
+
     document.getElementById('img-upload').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      const vMode = document.getElementById('vm-mode-sel').value;
       const st = document.getElementById('upload-status');
-      st.innerHTML = '<strong style="color:var(--jsti-blue);">正在调用 Apple Vision 原生引擎分析人员与安全装备…</strong>';
+      st.innerHTML = '<strong style="color:var(--jsti-blue);">正在运行双模视觉引擎分析现场真图（人员 / 安全帽颜色 / 反光衣）…</strong>';
       const reader = new FileReader();
       reader.onload = async () => {
-        const res = await SB.post('/api/vision/analyze', { image_base64: reader.result, site_name: '现场实拍上传检测' });
+        const res = await SB.post('/api/vision/analyze', { image_base64: reader.result, site_name: file.name || '现场实拍上传检测', vision_mode: vMode });
         if (!res.ok) { st.textContent = '检测失败：' + (res.error || '未知错误'); return; }
-        st.innerHTML = `<strong style="color:var(--success);">检测完成：共识别 ${res.count} 名人员${res.alert_created ? `，已生成告警单 ${res.alert_created}` : '，未见明显违章'}</strong>`;
+        lastVisionResult = res;
+        document.getElementById('btn-export-vision-pdf').style.display = 'inline-flex';
+        st.innerHTML = `<strong style="color:var(--success);">检测完成（${res.engine_badge || res.engine}）：共识别 ${res.count} 名人员${res.alert_created ? `，已生成告警单 ${res.alert_created}` : '，全员穿戴合规'}</strong>` + (res.vlm_notice ? `<div style="font-size:12px;color:var(--jsti-blue);margin-top:4px;">${res.vlm_notice}</div>` : '');
         document.getElementById('upload-preview-wrap').style.display = 'block';
         const img = new Image();
-        img.onload = () => {
-          const cv = document.getElementById('upload-cv');
-          const ratio = Math.min(1, 700 / img.width);
-          cv.width = Math.round(img.width * ratio);
-          cv.height = Math.round(img.height * ratio);
-          const ctx = cv.getContext('2d');
-          ctx.drawImage(img, 0, 0, cv.width, cv.height);
-          (res.detections || []).forEach(d => {
-            const col = d.state === 'SAFE' ? '#15803D' : (d.state === 'PARTIAL' ? '#B45309' : '#B91C1C');
-            const noH = d.state !== 'SAFE' && d.helmet && d.vest && d.harness_checked && d.harness === false;
-            const tag = d.state === 'SAFE' ? '合规' : (noH ? '未系安全带' : (d.state === 'PARTIAL' ? '防护缺失' : '高危违章'));
-            const x = d.x * cv.width, y = d.y * cv.height, w = d.w * cv.width, h = d.h * cv.height;
-            ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, w, h);
-            const labelTxt = `#${d.id} ${tag} (${d.confidence})`;
-            ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
-            const tw = Math.max(122, ctx.measureText(labelTxt).width + 14);
-            const lx = Math.max(0, Math.min(cv.width - tw, x));
-            ctx.fillStyle = col; ctx.fillRect(lx, Math.max(0, y - 22), tw, 22);
-            ctx.fillStyle = '#fff';
-            ctx.fillText(labelTxt, lx + 6, Math.max(15, y - 6));
-          });
-        };
+        img.onload = () => renderBoxesOnCanvas(document.getElementById('upload-cv'), img, res.detections || []);
         img.src = reader.result;
         document.getElementById('upload-det-list').innerHTML = (res.detections || []).map(d => `
           <div class="subcard" style="padding:8px 12px;display:flex;justify-content:space-between;">

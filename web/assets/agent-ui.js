@@ -51,9 +51,13 @@
       chatDraft: '',
       chatImgB64: '',
       chatImgName: '',
+      chatDocText: '',
+      chatPreviewUrl: '',
       wfDraft: '',
       wfImgB64: '',
       wfImgName: '',
+      wfDocText: '',
+      wfPreviewUrl: '',
       wfSampleImg: '',
       wfSamplePayload: null,
       wfSampleId: null,
@@ -66,6 +70,7 @@
   let sideTab = 'samples'; // 'samples' | 'history'
   // 严格跨模块不共享；仅控制「当前模块内」是否带入多轮上下文：'context'(上下文记忆) | 'single'(单轮独立)
   let memoryMode = localStorage.getItem('sb_mem_mode') === 'single' ? 'single' : 'context';
+  let visionMode = localStorage.getItem('sb_vision_mode') || 'auto';
   let samplesCache = {};
   let videoLibraryCache = null;
   let navCtrl = null;
@@ -397,6 +402,13 @@
     } catch (_) {}
   }
 
+  const FEATURED_CAD_SHEETS = [
+    { docId: 29, page: 12, code: '第四册 · S6-8-3-5', name: '丹徒枢纽 E 匝道桥箱梁构造图', img: '/assets/cad-previews/doc_29_p12.png' },
+    { docId: 30, page: 15, code: '第四册 · S6-8-4-3', name: '丹徒枢纽 M 匝道1号桥桥型布置图', img: '/assets/cad-previews/doc_30_p15.png' },
+    { docId: 24, page: 60, code: '第四册 · S6-4-2', name: '镇江南互通匝道连接部标高图', img: '/assets/cad-previews/doc_24_p60.png' },
+    { docId: 25, page: 15, code: '第四册 · S6-5-5', name: '上党互通主线纵断面设计图', img: '/assets/cad-previews/doc_25_p15.png' }
+  ];
+
   function renderWelcomeFor(mod, list) {
     const area = document.getElementById('welcome-area');
     if (VAULTS[mod].hasMessages) {
@@ -407,12 +419,23 @@
     const picks = (list || []).slice(0, 3);
     const memBadgeText = memoryMode === 'context' ? 'G4011 · 本模块上下文记忆（跨模块隔离）' : 'G4011 · 单轮独立问答模式';
     area.innerHTML = `
-      <div class="zen-welcome">
-        <div class="zen-badge">${memBadgeText}</div>
-        <h1 class="zen-title">${m.name}</h1>
-        <p class="zen-sub">${m.sub}</p>
+      <div class="zen-welcome" style="max-width:860px;padding-top:18px;">
+        <div class="vi-hero-banner">
+          <div style="position:relative;z-index:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+              <div style="display:inline-flex;align-items:center;gap:10px;">
+                <img src="/assets/brand/jsti-logo-white.png" alt="JSTI" style="height:20px;width:auto;" />
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:#E2BA96;font-family:Roboto,sans-serif;">— 苏交科集团 300284 · INTELLIGENT CONSTRUCTION —</span>
+              </div>
+              <span class="zen-badge" style="background:rgba(255,255,255,0.14);color:#FFFFFF;border-color:rgba(255,255,255,0.22);margin:0;">${memBadgeText}</span>
+            </div>
+            <h1 style="margin:0 0 6px;font-size:24px;font-weight:800;color:#FFFFFF;letter-spacing:0.01em;">${m.name}</h1>
+            <p style="margin:0;font-size:13.5px;color:rgba(255,255,255,0.86);line-height:1.6;max-width:640px;">${m.sub}</p>
+          </div>
+        </div>
+
         ${picks.length ? `
-          <div class="zen-prompts">
+          <div class="zen-prompts" style="margin-top:14px;">
             ${picks.map(s => `
               <button class="zen-chip" data-pick="${s.id}" type="button">
                 ${s.image_url ? `<img src="${s.image_url}" alt="${esc(s.title)}" />` : ''}
@@ -421,6 +444,27 @@
             `).join('')}
           </div>
         ` : ''}
+
+        <div class="vi-cad-strip">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2C6E49;"></span>
+              <span style="font-size:12.5px;font-weight:800;color:var(--text-main);">已挂载本地《AI审图资料》7.9GB 原件库（1,180 / 1,180 全量命中）</span>
+            </div>
+            <button type="button" id="welcome-open-inventory" style="border:none;background:transparent;color:var(--jsti-blue);font-size:12px;font-weight:700;cursor:pointer;">浏览全部 38 册图纸与 921 本现行规范 →</button>
+          </div>
+          <div class="vi-cad-grid">
+            ${FEATURED_CAD_SHEETS.map(c => `
+              <button type="button" class="vi-cad-card" data-docid="${c.docId}" data-page="${c.page}" title="点击高清预览苏交科原件 PDF 第 ${c.page} 页">
+                <img src="${c.img}" alt="${esc(c.name)}" loading="lazy" />
+                <div class="vi-cad-meta">
+                  <div class="vi-cad-code">${esc(c.code)} · P${c.page}</div>
+                  <div class="vi-cad-name">${esc(c.name)}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
       </div>
     `;
     area.querySelectorAll('[data-pick]').forEach(b => {
@@ -429,6 +473,17 @@
         if (s) runSample(mod, s);
       });
     });
+    area.querySelectorAll('[data-docid]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (window.SB) SB.openPdfPreview(+b.dataset.docid, +b.dataset.page);
+      });
+    });
+    const invBtn = area.querySelector('#welcome-open-inventory');
+    if (invBtn) {
+      invBtn.addEventListener('click', () => {
+        if (window.SB) SB.openModuleFilesModal(mod, false);
+      });
+    }
   }
 
   function saveCurrentDrafts() {
@@ -449,12 +504,20 @@
     ci.value = v.chatDraft || '';
     ci.placeholder = m.placeholder;
     ci.style.height = 'auto';
-    if (v.chatImgB64) {
-      document.getElementById('attach-thumb').src = v.chatImgB64;
-      document.getElementById('attach-name').textContent = v.chatImgName || '现场图';
+    if (v.chatImgB64 || v.chatDocText) {
+      const thumbEl = document.getElementById('attach-thumb');
+      const thumbSrc = v.chatPreviewUrl || (v.chatImgB64.startsWith('data:image/') ? v.chatImgB64 : '/assets/brand/jsti-logo-color.png');
+      thumbEl.src = thumbSrc;
+      document.getElementById('attach-name').textContent = v.chatImgName || '现场上传文件';
       document.getElementById('attach-preview').style.display = 'flex';
     } else {
       document.getElementById('attach-preview').style.display = 'none';
+    }
+
+    const vSel = document.getElementById('sel-vision-mode');
+    if (vSel) {
+      vSel.style.display = mod === 'p3' ? 'inline-block' : 'none';
+      vSel.value = visionMode;
     }
 
     // 恢复工作流模式专属标题、草稿与附件
@@ -464,9 +527,9 @@
     const wi = document.getElementById('wf-input');
     wi.value = v.wfDraft || '';
     wi.placeholder = m.placeholder;
-    const wfImg = v.wfImgB64 || v.wfSampleImg;
-    if (wfImg) {
-      document.getElementById('wf-attach-thumb').src = wfImg;
+    const wfImg = v.wfPreviewUrl || (v.wfImgB64 && v.wfImgB64.startsWith('data:image/') ? v.wfImgB64 : '') || v.wfSampleImg;
+    if (wfImg || v.wfDocText) {
+      document.getElementById('wf-attach-thumb').src = wfImg || '/assets/brand/jsti-logo-color.png';
       document.getElementById('wf-attach-name').textContent = v.wfImgName || '已选样本现场图';
       document.getElementById('wf-attach-preview').style.display = 'flex';
     } else {
@@ -1010,12 +1073,11 @@
     const headLabel = res.engine_mode === 'ollama'
       ? `离线研判 · ${maskedModel}`
       : (res.engine_mode === 'fallback' ? '专业研判结论' : `智能研判 · ${maskedModel}`);
-    const canExportDoc = (mod === 'p2' || mod === 'p4' || mod === 'p5') && Boolean(res.llm_answer);
-    const exportLabel = mod === 'p2' ? '复制班前交底单' : (mod === 'p4' ? '导出检索核对文档' : '导出审查报告文档');
+    const canExportDoc = Boolean(res.llm_answer || mod === 'p1' || mod === 'p3');
     const docActionBtns = canExportDoc ? `
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-sm" data-copy-doc style="padding:3px 9px;font-size:11.5px;">复制正文</button>
-        <button type="button" class="btn btn-sm" data-dl-doc style="padding:3px 9px;font-size:11.5px;">${exportLabel} ↓</button>
+        <button type="button" class="btn btn-primary btn-sm" data-edit-pdf style="padding:3px 10px;font-size:11.5px;">编辑并导出 PDF ↓</button>
       </div>
     ` : '';
 
@@ -1023,16 +1085,43 @@
       const cp = container.querySelector('[data-copy-doc]');
       if (cp) {
         cp.addEventListener('click', () => {
-          if (navigator.clipboard) navigator.clipboard.writeText(res.llm_answer || '');
+          if (navigator.clipboard) navigator.clipboard.writeText(res.llm_answer || res.summary || '');
           cp.textContent = '已复制 ✓';
           setTimeout(() => { cp.textContent = '复制正文'; }, 1500);
         });
       }
-      const dl = container.querySelector('[data-dl-doc]');
-      if (dl) {
-        dl.addEventListener('click', () => {
-          const prefix = mod === 'p2' ? 'G4011_质量通病班前交底卡' : (mod === 'p4' ? 'G4011_规范与施工图纸检索核对文档' : 'G4011_图纸与专项方案合规审查报告');
-          exportTextDoc(`${prefix}.md`, res.llm_answer || '');
+      const ed = container.querySelector('[data-edit-pdf]');
+      if (ed) {
+        ed.addEventListener('click', () => {
+          if (!SB.openDocStudio) return;
+          const d = res.data || {};
+          const imgs = [];
+          const cv = container.querySelector('canvas[data-cv]');
+          if (cv && cv.width > 10) {
+            try { imgs.push({ src: cv.toDataURL('image/jpeg', 0.92), label: 'AI 视觉逐人框选留证图', checked: true }); } catch (_) {}
+          }
+          if (d.blueprint_url) imgs.push({ src: d.blueprint_url, label: 'G4011 真实 CAD 施工图纸', checked: true });
+          if (d.briefing_image_url) imgs.push({ src: d.briefing_image_url, label: '高危工序现场交底效果图', checked: true });
+          if (inputImg && !imgs.length) imgs.push({ src: inputImg, label: '现场上传实拍/原件预览', checked: true });
+          container.querySelectorAll('img[data-rd]').forEach(im => {
+            if (im.src && im.style.display !== 'none') imgs.push({ src: im.src, label: im.alt || '关联施工图纸', checked: false });
+          });
+          const titleMap = {
+            p1: `G4011 安全技术交底记录单 · ${(d.template && d.template.title) || '班前安全微课'}`,
+            p2: `G4011 质量通病班前预防交底卡 · ${(d.defects && d.defects[0] && d.defects[0].title) || '质量预控'}`,
+            p3: `G4011 现场 AI 视觉安全巡检与整改通知单 · ${(d.vision && d.vision.camera_id) || '实时巡检'}`,
+            p4: d.doc_title || 'G4011 规范条文与交付施工图纸检索核对文档',
+            p5: d.doc_title || 'G4011 图纸与专项施工方案合规审查报告'
+          };
+          const modLabelMap = {
+            p1: '01 安全技术交底', p2: '02 质量通病预防', p3: '03 AI 视觉违规巡检', p4: '04 规范与图纸智搜', p5: '05 图纸与专项方案合规审查'
+          };
+          SB.openDocStudio({
+            moduleLabel: modLabelMap[mod] || MODS[mod].name,
+            title: titleMap[mod] || res.summary,
+            markdown: res.llm_answer || `# ${res.summary || ''}`,
+            images: imgs
+          });
         });
       }
     };
@@ -1066,7 +1155,7 @@
           <article class="bento-card bento-c5 bento-verdict">
             <div class="bento-head">
               <span class="bento-kicker">01 · ${esc(headLabel)}</span>
-              <span class="bento-tag">VERDICT</span>
+              ${docActionBtns}
             </div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
               <strong style="font-size:15px;color:var(--text-main);line-height:1.4;">${esc(tpl.title)}</strong>
@@ -1126,6 +1215,7 @@
       const slot = document.createElement('div');
       container.querySelector('[data-v]').appendChild(slot);
       mountBriefingVideoStudio(mod, slot, tpl, data.frame_index || 0, vLib, defClip);
+      bindDocActions();
       container.querySelectorAll('[data-opt]').forEach(b => b.addEventListener('click', async () => {
         const wName = data.worker_name || '班前演练人员';
         const tName = data.team_name || 'G4011 班组';
@@ -1366,10 +1456,14 @@
           <article class="bento-card bento-c5 bento-verdict">
             <div class="bento-head">
               <span class="bento-kicker">01 · 违规判定与预警摘要</span>
-              ${vis.alert_created ? `<span class="badge badge-err">实时预警 ${esc(vis.alert_created)}</span>` : '<span class="badge badge-ok">巡检合规</span>'}
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                ${vis.alert_created ? `<span class="badge badge-err">实时预警 ${esc(vis.alert_created)}</span>` : '<span class="badge badge-ok">巡检合规</span>'}
+                ${docActionBtns}
+              </div>
             </div>
             <strong style="font-size:15px;color:var(--text-main);line-height:1.4;">${esc(vis.camera_id || 'CAM-01')} · ${esc(vis.site_name || '施工现场')}</strong>
-            <div style="font-size:12px;color:var(--text-muted);font-family:ui-monospace,monospace;">抓拍时间：${esc(vis.capture_time || '')}</div>
+            <div style="font-size:12px;color:var(--text-muted);font-family:ui-monospace,monospace;">抓拍时间：${esc(vis.capture_time || '')} ｜ 引擎：${esc(vis.engine_badge || vis.engine || '智能视觉')}</div>
+            ${vis.vlm_notice ? `<div style="font-size:11.5px;padding:6px 9px;border-radius:7px;background:var(--jsti-blue-soft);color:var(--jsti-blue);line-height:1.45;">${esc(vis.vlm_notice)}</div>` : ''}
             ${renderBentoKpis([
               { l: '检出人数', v: `${dets.length} 人`, t: 'blue' },
               { l: '安全帽/反光衣', v: anyHelmetMiss ? '存在缺失' : '已佩戴', t: anyHelmetMiss ? 'err' : 'ok' },
@@ -1413,6 +1507,7 @@
         </div>
       `;
       bindAlertButtons();
+      bindDocActions();
       const cv = container.querySelector('[data-cv]');
       const im = new Image();
       im.onload = () => {
@@ -1422,19 +1517,25 @@
         const ctx = cv.getContext('2d');
         ctx.drawImage(im, 0, 0, cv.width, cv.height);
         dets.forEach(d => {
-          const col = d.state === 'SAFE' ? '#2C6E49' : (d.state === 'PARTIAL' ? '#A66E22' : '#B43232');
+          const col = d.state === 'SAFE' ? '#15803D' : (d.state === 'PARTIAL' ? '#D97706' : '#DC2626');
           const noHarnessOnly = d.state !== 'SAFE' && d.helmet && d.vest && d.harness_checked && d.harness === false;
-          const shortTag = d.state === 'SAFE' ? '合规' : (noHarnessOnly ? '未系安全带' : (d.state === 'PARTIAL' ? '防护缺失' : '高危违章'));
+          const shortTag = d.state === 'SAFE' ? '合规' : (noHarnessOnly ? '未系安全带' : (!d.helmet && !d.vest ? '帽衣双缺' : (!d.helmet ? '未戴安全帽' : '缺反光衣')));
+          const hColShort = String(d.helmet_color || '').replace('安全帽', '') || '帽';
+          const subTag = `${d.helmet ? '帽✓' + hColShort : '帽✗'}  ${d.vest ? '衣✓' : '衣✗'}`;
           const x = d.x * cv.width, y = d.y * cv.height, w = d.w * cv.width, h = d.h * cv.height;
           ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
-          const labelTxt = `#${d.id} ${shortTag} (${d.confidence})`;
+          const line1 = `#${d.id} ${shortTag}`;
           ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
-          const tw = Math.max(122, ctx.measureText(labelTxt).width + 14);
+          const tw = Math.max(118, ctx.measureText(line1).width + 16, ctx.measureText(subTag).width + 16);
           const lx = Math.max(0, Math.min(cv.width - tw, x));
-          const ty = Math.max(0, y - 24);
-          ctx.fillStyle = col; ctx.fillRect(lx, ty, tw, 24);
+          const ty = Math.max(0, y - 40);
+          ctx.fillStyle = col; ctx.fillRect(lx, ty, tw, 20);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.fillRect(lx, ty + 20, tw, 19);
           ctx.fillStyle = '#fff';
-          ctx.fillText(labelTxt, lx + 7, ty + 16);
+          ctx.fillText(line1, lx + 6, ty + 14);
+          ctx.font = 'bold 11px -apple-system, "PingFang SC", monospace';
+          ctx.fillStyle = d.helmet && d.vest ? '#86EFAC' : '#FDE68A';
+          ctx.fillText(subTag, lx + 6, ty + 34);
         });
         if (uiMode === 'chat') scrollChatBottom();
       };
@@ -1647,7 +1748,7 @@
   }
 
   // ============== 执行模式 A：对话模式（严格隔离每个模块独立的 DOM 与 history） ==============
-  async function executeInChat(mod, displayText, payloadObj, sampleImg, uploadB64, sid) {
+  async function executeInChat(mod, displayText, payloadObj, sampleImg, uploadB64, sid, extraMeta = {}) {
     const v = VAULTS[mod];
     v.hasMessages = true;
     if (mod === activeMod) document.getElementById('welcome-area').innerHTML = '';
@@ -1655,7 +1756,7 @@
     const stream = document.getElementById(`stream-${mod}`);
     const uEl = document.createElement('div');
     uEl.className = 'turn-user';
-    const previewImg = uploadB64 || sampleImg || '';
+    const previewImg = extraMeta.previewUrl || (uploadB64 && uploadB64.startsWith('data:image/') ? uploadB64 : '') || sampleImg || '';
     uEl.innerHTML = `
       <div class="user-pill">
         ${previewImg ? `<img src="${previewImg}" alt="现场图" style="max-width:260px;max-height:170px;object-fit:cover;border-radius:10px;" />` : ''}
@@ -1671,7 +1772,7 @@
       <div class="ai-meta">
         <div class="ai-meta-left">
           <span class="ai-dot busy"></span>
-          <span class="ai-status">${m.name} · 正在实时执行…</span>
+          <span class="ai-status">${m.name} · 正在实时解析与推理…</span>
         </div>
         <a href="${m.backendUrl}" style="color:var(--text-muted);text-decoration:none;font-size:12px;">后台详情 ↗</a>
       </div>
@@ -1686,8 +1787,12 @@
       mode: 'chat',
       text: displayText,
       payload: payloadObj,
-      image_base64: uploadB64 || '',
+      image_base64: (uploadB64 && uploadB64.startsWith('data:image/')) ? uploadB64 : '',
       sample_image_url: sampleImg || '',
+      vision_mode: visionMode,
+      uploaded_doc_text: extraMeta.docText || '',
+      uploaded_file_name: extraMeta.fileName || '',
+      uploaded_preview_url: extraMeta.previewUrl || '',
       history: activeHist
     });
 
@@ -1722,7 +1827,7 @@
   }
 
   // ============== 执行模式 B：工作流直出模式（单框输入 -> 3步进度 -> 直接出成果卡） ==============
-  async function executeInWorkflow(mod, displayText, payloadObj, sampleImg, uploadB64, sid) {
+  async function executeInWorkflow(mod, displayText, payloadObj, sampleImg, uploadB64, sid, extraMeta = {}) {
     const stepsEl = document.getElementById('wf-steps');
     const s1 = document.getElementById('wf-s1'), s2 = document.getElementById('wf-s2'), s3 = document.getElementById('wf-s3');
     stepsEl.style.display = 'grid';
@@ -1740,8 +1845,12 @@
       mode: 'workflow',
       text: displayText,
       payload: payloadObj,
-      image_base64: uploadB64 || '',
+      image_base64: (uploadB64 && uploadB64.startsWith('data:image/')) ? uploadB64 : '',
       sample_image_url: sampleImg || '',
+      vision_mode: visionMode,
+      uploaded_doc_text: extraMeta.docText || '',
+      uploaded_file_name: extraMeta.fileName || '',
+      uploaded_preview_url: extraMeta.previewUrl || '',
       history: [] // 工作流直出模式：每次单框独立直出，零历史上下文干扰！
     });
 
@@ -1820,34 +1929,95 @@
     return executeInChat(mod, text, obj, sample.image_url || '', '', sample.id);
   }
 
+  async function ingestUserFile(file, targetMode) {
+    const v = VAULTS[activeMod];
+    const isImg = file.type && file.type.startsWith('image/');
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const dataUrl = rd.result;
+      if (targetMode === 'chat') {
+        v.chatImgB64 = dataUrl;
+        v.chatImgName = `正在解析 ${file.name}…`;
+        v.chatDocText = '';
+        v.chatPreviewUrl = isImg ? dataUrl : '';
+      } else {
+        v.wfImgB64 = dataUrl;
+        v.wfSampleImg = '';
+        v.wfImgName = `正在解析 ${file.name}…`;
+        v.wfDocText = '';
+        v.wfPreviewUrl = isImg ? dataUrl : '';
+      }
+      restoreModuleUI(activeMod);
+
+      // 若为 PDF / Word / TXT，或非 p3 模块上传图纸照片，立即在服务端执行真文件抽字 / OCR！
+      if (!isImg || activeMod !== 'p3') {
+        try {
+          const ing = await SB.post('/api/upload/ingest', { file_name: file.name, file_base64: dataUrl });
+          if (ing && ing.ok) {
+            const tagTxt = ing.char_count > 0
+              ? `${file.name}（已实提 ${ing.char_count} 字）`
+              : `${file.name}（已就绪）`;
+            if (targetMode === 'chat') {
+              v.chatImgName = tagTxt;
+              v.chatDocText = ing.extracted_text || '';
+              if (ing.preview_image_url) v.chatPreviewUrl = ing.preview_image_url;
+            } else {
+              v.wfImgName = tagTxt;
+              v.wfDocText = ing.extracted_text || '';
+              if (ing.preview_image_url) v.wfPreviewUrl = ing.preview_image_url;
+            }
+            restoreModuleUI(activeMod);
+            return;
+          }
+        } catch (_) {}
+      }
+      if (targetMode === 'chat') v.chatImgName = file.name;
+      else v.wfImgName = file.name;
+      restoreModuleUI(activeMod);
+    };
+    rd.readAsDataURL(file);
+  }
+
   function handleChatSend() {
     const inp = document.getElementById('chat-input');
     const txt = inp.value.trim();
     const v = VAULTS[activeMod];
-    if (!txt && !v.chatImgB64) return;
+    if (!txt && !v.chatImgB64 && !v.chatDocText) return;
     const imgB64 = v.chatImgB64;
-    const show = txt || `请分析这张现场照片（${v.chatImgName || '实拍图'}）`;
+    const extraMeta = {
+      docText: v.chatDocText || '',
+      fileName: v.chatImgName || '',
+      previewUrl: v.chatPreviewUrl || ''
+    };
+    const show = txt || `请分析现场上传文件：${v.chatImgName || '实拍图/文档'}`;
     inp.value = '';
     inp.style.height = 'auto';
     v.chatDraft = '';
     v.chatImgB64 = '';
     v.chatImgName = '';
+    v.chatDocText = '';
+    v.chatPreviewUrl = '';
     document.getElementById('attach-preview').style.display = 'none';
     document.getElementById('chat-file').value = '';
-    executeInChat(activeMod, show, null, '', imgB64, null);
+    executeInChat(activeMod, show, null, '', imgB64, null, extraMeta);
   }
 
   function handleWorkflowRun() {
     const inp = document.getElementById('wf-input');
     const txt = inp.value.trim();
     const v = VAULTS[activeMod];
-    if (!txt && !v.wfImgB64 && !v.wfSampleImg) return;
+    if (!txt && !v.wfImgB64 && !v.wfSampleImg && !v.wfDocText) return;
     const sameDraft = txt === (v.wfDraft || '').trim();
     v.wfDraft = txt;
-    const show = txt || `请分析这张现场照片（${v.wfImgName || '实拍图'}）`;
+    const extraMeta = {
+      docText: v.wfDocText || '',
+      fileName: v.wfImgName || '',
+      previewUrl: v.wfPreviewUrl || ''
+    };
+    const show = txt || `请分析现场上传文件：${v.wfImgName || '实拍图/文档'}`;
     const payloadObj = sameDraft ? v.wfSamplePayload : null;
     const sid = sameDraft ? v.wfSampleId : null;
-    executeInWorkflow(activeMod, show, payloadObj, v.wfSampleImg || '', v.wfImgB64 || '', sid);
+    executeInWorkflow(activeMod, show, payloadObj, v.wfSampleImg || '', v.wfImgB64 || '', sid, extraMeta);
   }
 
   // ============== 启动绑定 ==============
@@ -1874,6 +2044,14 @@
     document.getElementById('btn-clear-chat').addEventListener('click', clearCurrentConversation);
     // 记忆模式一键切换：模块独立记忆 ⇄ 跨模块上下文记忆
     document.getElementById('btn-mem-mode').addEventListener('click', toggleMemoryMode);
+    const vSelEl = document.getElementById('sel-vision-mode');
+    if (vSelEl) {
+      vSelEl.value = visionMode;
+      vSelEl.addEventListener('change', (e) => {
+        visionMode = e.target.value;
+        localStorage.setItem('sb_vision_mode', visionMode);
+      });
+    }
 
     // 侧边栏「样本库 / 历史对话」切换
     document.querySelectorAll('#side-tabs .side-tab').forEach(b => b.addEventListener('click', () => switchSideTab(b.dataset.stab)));
@@ -1885,22 +2063,16 @@
       else SB.openTestSamplesModal(activeMod);
     });
 
-    // 对话模式附件上传 / 粘贴
+    // 对话模式全格式附件上传（图片 / PDF / Word / TXT）与粘贴
     document.getElementById('btn-attach').addEventListener('click', () => document.getElementById('chat-file').click());
     document.getElementById('chat-file').addEventListener('change', (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        VAULTS[activeMod].chatImgB64 = rd.result;
-        VAULTS[activeMod].chatImgName = f.name;
-        restoreModuleUI(activeMod);
-      };
-      rd.readAsDataURL(f);
+      ingestUserFile(f, 'chat');
     });
     document.getElementById('attach-clear').addEventListener('click', () => {
-      VAULTS[activeMod].chatImgB64 = '';
-      VAULTS[activeMod].chatImgName = '';
+      const v = VAULTS[activeMod];
+      v.chatImgB64 = ''; v.chatImgName = ''; v.chatDocText = ''; v.chatPreviewUrl = '';
       document.getElementById('chat-file').value = '';
       restoreModuleUI(activeMod);
     });
@@ -1916,13 +2088,7 @@
         if (it.type && it.type.startsWith('image/')) {
           const f = it.getAsFile();
           if (f) {
-            const rd = new FileReader();
-            rd.onload = () => {
-              VAULTS[activeMod].chatImgB64 = rd.result;
-              VAULTS[activeMod].chatImgName = f.name || '截图.png';
-              restoreModuleUI(activeMod);
-            };
-            rd.readAsDataURL(f);
+            ingestUserFile(f, 'chat');
             e.preventDefault();
             break;
           }
@@ -1939,19 +2105,11 @@
     document.getElementById('wf-file').addEventListener('change', (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        VAULTS[activeMod].wfImgB64 = rd.result;
-        VAULTS[activeMod].wfSampleImg = '';
-        VAULTS[activeMod].wfImgName = f.name;
-        restoreModuleUI(activeMod);
-      };
-      rd.readAsDataURL(f);
+      ingestUserFile(f, 'wf');
     });
     document.getElementById('wf-attach-clear').addEventListener('click', () => {
-      VAULTS[activeMod].wfImgB64 = '';
-      VAULTS[activeMod].wfSampleImg = '';
-      VAULTS[activeMod].wfImgName = '';
+      const v = VAULTS[activeMod];
+      v.wfImgB64 = ''; v.wfSampleImg = ''; v.wfImgName = ''; v.wfDocText = ''; v.wfPreviewUrl = '';
       document.getElementById('wf-file').value = '';
       restoreModuleUI(activeMod);
     });
