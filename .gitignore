@@ -4,9 +4,8 @@ data/llm_config.json
 *.key
 *.pem
 
-# 本地运行缓存、临时上传与 480P 备份
+# 本地 7.9GB 原始资料软链、临时上传与 480P 备份（预渲染 page_cache 纳入仓库保证克隆即用）
 data/AI审图资料
-data/page_cache/
 data/uploads/
 data/generated_videos/orig_480p/
 
